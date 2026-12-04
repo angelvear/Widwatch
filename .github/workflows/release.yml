@@ -40,6 +40,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__
-          releaseName: "WidWatch v__VERSION__"
-          releaseBody: "Descarga el instalador `.exe` o `.msi` de abajo."
-          releaseDraft: true
+          releaseName: "WidWatch v__VERSION__ · Modo Pomodoro"
+          releaseBody: |
+            ### Novedades en v__VERSION__
+            - **Modo Pomodoro integrado**: nueva pestaña `Reloj | Pomodoro` en el widget (y acceso desde el menú contextual y la bandeja del sistema).
+            - **Tiempos editables**: configura libremente los minutos de trabajo, descanso corto, descanso largo y número de ciclos, o usa preajustes rápidos (`25/5`, `50/10`, `45/15`, `15/3`) y ajustes al vuelo (`±1m` / `±5m`).
+            - **Estética sincronizada**: mantiene todos los temas de reloj originales y adapta el estilo visual del Pomodoro al tema activo.
+            - **Enfoque diario**: nota rápida de tarea actual, barra de progreso, contador diario de pomodoros y aviso sonoro opcional sin recursos externos.
+
+            ---
+            Descarga el instalador para Windows (`.exe` o `.msi`) en los archivos adjuntos de abajo.
+          releaseDraft: false
+          prerelease: false
