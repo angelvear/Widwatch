@@ -9,7 +9,7 @@ mod settings;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use settings::{Layer, Settings};
+use settings::{AppMode, Layer, Settings};
 use tauri::menu::{CheckMenuItem, Menu, MenuBuilder, MenuItem, PredefinedMenuItem, SubmenuBuilder};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, State, Wry};
@@ -33,6 +33,20 @@ struct AppState {
     themes: Mutex<Vec<ThemeInfo>>,
 }
 
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct SettingsPatch {
+    mode: Option<AppMode>,
+    theme: Option<String>,
+    scale: Option<f64>,
+    pomo_work_mins: Option<u32>,
+    pomo_break_mins: Option<u32>,
+    pomo_long_break_mins: Option<u32>,
+    pomo_cycles_before_long: Option<u32>,
+    pomo_auto_start: Option<bool>,
+    pomo_sound: Option<bool>,
+}
+
 // ---------------------------------------------------------------------------
 // Comandos invocables desde JavaScript
 // ---------------------------------------------------------------------------
@@ -40,6 +54,55 @@ struct AppState {
 #[tauri::command]
 fn get_settings(state: State<AppState>) -> Settings {
     state.settings.lock().unwrap().clone()
+}
+
+/// Guarda cambios de ajustes iniciados desde la interfaz (pestaña o tiempos del Pomodoro).
+#[tauri::command]
+fn update_settings(app: AppHandle, state: State<AppState>, patch: SettingsPatch) -> Settings {
+    let updated = {
+        let mut s = state.settings.lock().unwrap();
+        if let Some(mode) = patch.mode {
+            s.mode = mode;
+        }
+        if let Some(theme) = patch.theme {
+            s.theme = theme;
+        }
+        if let Some(scale) = patch.scale {
+            s.scale = scale.clamp(0.5, 2.0);
+        }
+        if let Some(m) = patch.pomo_work_mins {
+            s.pomo_work_mins = m.clamp(1, 240);
+        }
+        if let Some(m) = patch.pomo_break_mins {
+            s.pomo_break_mins = m.clamp(1, 120);
+        }
+        if let Some(m) = patch.pomo_long_break_mins {
+            s.pomo_long_break_mins = m.clamp(1, 180);
+        }
+        if let Some(c) = patch.pomo_cycles_before_long {
+            s.pomo_cycles_before_long = c.clamp(1, 12);
+        }
+        if let Some(auto_start) = patch.pomo_auto_start {
+            s.pomo_auto_start = auto_start;
+        }
+        if let Some(sound) = patch.pomo_sound {
+            s.pomo_sound = sound;
+        }
+        s.clone()
+    };
+
+    settings::save(&app, &updated);
+    apply_window(&app, &updated);
+    refresh_menu(&app);
+    updated
+}
+
+/// Actualiza el texto emergente del icono en la bandeja del sistema.
+#[tauri::command]
+fn set_tray_tooltip(app: AppHandle, text: String) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_tooltip(Some(&text));
+    }
 }
 
 /// El frontend descubre los temas (themes/themes.json + manifests) y se los
@@ -148,12 +211,24 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .build()?;
 
     MenuBuilder::new(app)
+        .item(&check(
+            "mode:clock",
+            "Modo Reloj",
+            s.mode == AppMode::Clock,
+        )?)
+        .item(&check(
+            "mode:pomodoro",
+            "Modo Pomodoro",
+            s.mode == AppMode::Pomodoro,
+        )?)
+        .separator()
         .item(&theme_menu.build()?)
         .item(&size_menu.build()?)
         .item(&layer_menu)
         .separator()
         .item(&check("hour24", "Formato 24 h", s.hour24)?)
         .item(&check("seconds", "Mostrar segundos", s.show_seconds)?)
+        .item(&check("pomo_sound", "Sonido del Pomodoro", s.pomo_sound)?)
         .separator()
         .item(&check("autostart", "Iniciar con Windows", autostart)?)
         .item(&PredefinedMenuItem::separator(app)?)
@@ -202,7 +277,12 @@ fn on_menu(app: &AppHandle, id: &str) {
     let state = app.state::<AppState>();
     let updated = {
         let mut s = state.settings.lock().unwrap();
-        if let Some(theme) = id.strip_prefix("theme:") {
+        if let Some(mode) = id.strip_prefix("mode:") {
+            s.mode = match mode {
+                "pomodoro" => AppMode::Pomodoro,
+                _ => AppMode::Clock,
+            };
+        } else if let Some(theme) = id.strip_prefix("theme:") {
             s.theme = theme.to_string();
         } else if let Some(pct) = id
             .strip_prefix("scale:")
@@ -220,6 +300,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                 "locked" => s.locked = !s.locked,
                 "hour24" => s.hour24 = !s.hour24,
                 "seconds" => s.show_seconds = !s.show_seconds,
+                "pomo_sound" => s.pomo_sound = !s.pomo_sound,
                 _ => return,
             }
         }
@@ -266,6 +347,8 @@ pub fn run() {
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             get_settings,
+            update_settings,
+            set_tray_tooltip,
             register_themes,
             resize_window,
             clock_ready,

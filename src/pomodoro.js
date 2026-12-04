@@ -1,0 +1,567 @@
+// Módulo Pomodoro de WidWatch.
+//
+// Gestiona las fases de trabajo, descanso corto y descanso largo, permite editar
+// cualquier duración al vuelo, guarda objetivos diarios y emite aviso sonoro
+// sintetizado (Web Audio API, sin archivos externos).
+
+export const POMODORO_SIZE = { width: 360, height: 264 };
+
+const STORAGE_STATS_KEY = 'widwatch:pomoStats';
+const STORAGE_TASK_KEY = 'widwatch:pomoTask';
+
+const pad = (n) => String(n).padStart(2, '0');
+
+function formatMs(ms) {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${pad(mins)}:${pad(secs)}`;
+}
+
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function loadTodayCount() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_STATS_KEY) || '{}');
+    return raw.date === todayKey() ? Number(raw.count) || 0 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveTodayCount(count) {
+  try {
+    localStorage.setItem(STORAGE_STATS_KEY, JSON.stringify({ date: todayKey(), count }));
+  } catch {
+    // Ignorar si el almacenamiento está restringido
+  }
+}
+
+/** Tono armónico suave con Web Audio API (cero dependencias ni recursos externos). */
+function playChime(kind = 'workDone') {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+  try {
+    const ctx = new AudioCtx();
+    const notes = kind === 'workDone' ? [523.25, 659.25, 783.99, 1046.5] : [659.25, 523.25, 659.25];
+    const now = ctx.currentTime;
+
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.13);
+
+      gain.gain.setValueAtTime(0.0001, now + i * 0.13);
+      gain.gain.exponentialRampToValueAtTime(0.16, now + i * 0.13 + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.13 + 0.55);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.13);
+      osc.stop(now + i * 0.13 + 0.6);
+    });
+
+    setTimeout(() => ctx.close().catch(() => {}), 1500);
+  } catch {
+    // Ignorar si el sistema no tiene salida de audio
+  }
+}
+
+export function createPomodoro({ root, getSettings, onPatchSettings, onStateChange }) {
+  let phase = 'work'; // 'work' | 'break' | 'longBreak'
+  let running = false;
+  let editing = false;
+  let cycleInRound = 0; // pomodoros completados en la ronda actual
+  let completedToday = loadTodayCount();
+  let tickTimer = 0;
+
+  const phaseDurationMs = (p = phase, s = getSettings()) => {
+    const mins =
+      p === 'work'
+        ? s.pomoWorkMins || 25
+        : p === 'break'
+          ? s.pomoBreakMins || 5
+          : s.pomoLongBreakMins || 15;
+    return mins * 60 * 1000;
+  };
+
+  let totalMs = phaseDurationMs('work');
+  let remainingMs = totalMs;
+  let endAt = 0;
+  let statusBanner = '';
+
+  root.innerHTML = `
+    <div class="pomo-card" data-phase="work">
+      <!-- Vista principal del temporizador -->
+      <div class="pomo-view pomo-timer-view">
+        <div class="pomo-top">
+          <div class="pomo-phases" role="tablist" aria-label="Fase del Pomodoro">
+            <button type="button" class="phase-btn active" data-phase="work">Trabajo</button>
+            <button type="button" class="phase-btn" data-phase="break">Descanso</button>
+            <button type="button" class="phase-btn" data-phase="longBreak">Largo</button>
+          </div>
+          <button type="button" class="edit-times-btn" title="Editar tiempo de trabajo y descanso">
+            <span class="cfg-summary">25/5m</span>
+            <span aria-hidden="true">✎</span>
+          </button>
+        </div>
+
+        <input
+          type="text"
+          class="pomo-task"
+          maxlength="48"
+          placeholder="¿En qué te enfocas hoy?"
+          aria-label="Tarea de enfoque actual"
+        />
+
+        <div class="pomo-center">
+          <button type="button" class="nudge-btn" data-nudge="-1" title="Restar 1 min (Mayús: -5 min)">−1m</button>
+          <div class="pomo-time-wrap">
+            <div class="pomo-time" title="Doble clic para editar tiempos">25:00</div>
+          </div>
+          <button type="button" class="nudge-btn" data-nudge="1" title="Sumar 1 min (Mayús: +5 min)">+1m</button>
+        </div>
+
+        <div class="pomo-progress-block">
+          <div class="pomo-track"><div class="pomo-fill"></div></div>
+          <div class="pomo-meta">
+            <div class="pomo-dots" title="Progreso hacia el descanso largo"></div>
+            <button type="button" class="pomo-stats" title="Doble clic para reiniciar el contador de hoy"></button>
+          </div>
+        </div>
+
+        <div class="pomo-actions">
+          <button type="button" class="icon-btn reset-btn" title="Reiniciar fase actual">
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+              <path d="M3.2 5.2A5.5 5.5 0 1 1 2.6 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              <path d="M2.8 2.4v3.2H6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <button type="button" class="primary-btn toggle-btn">
+            <span class="toggle-icon">▶</span>
+            <span class="toggle-label">Iniciar</span>
+          </button>
+          <button type="button" class="icon-btn skip-btn" title="Saltar a la siguiente fase">
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+              <path d="M3.5 3.5l6 4.5-6 4.5V3.5z" fill="currentColor" />
+              <path d="M12 3.8v8.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Vista de edición de tiempos -->
+      <div class="pomo-view pomo-editor-view" hidden>
+        <div class="editor-head">
+          <span class="editor-title">Tiempos de Pomodoro</span>
+          <button type="button" class="done-btn">Listo ✓</button>
+        </div>
+
+        <div class="editor-rows">
+          <div class="editor-row">
+            <span class="editor-label"><i class="dot-tag work"></i>Trabajo</span>
+            <div class="stepper-group">
+              <button type="button" class="step-btn" data-field="pomoWorkMins" data-delta="-1">−</button>
+              <input type="number" class="num-input" data-field="pomoWorkMins" min="1" max="240" />
+              <span class="unit-txt">min</span>
+              <button type="button" class="step-btn" data-field="pomoWorkMins" data-delta="1">+</button>
+            </div>
+          </div>
+
+          <div class="editor-row">
+            <span class="editor-label"><i class="dot-tag break"></i>Descanso</span>
+            <div class="stepper-group">
+              <button type="button" class="step-btn" data-field="pomoBreakMins" data-delta="-1">−</button>
+              <input type="number" class="num-input" data-field="pomoBreakMins" min="1" max="120" />
+              <span class="unit-txt">min</span>
+              <button type="button" class="step-btn" data-field="pomoBreakMins" data-delta="1">+</button>
+            </div>
+          </div>
+
+          <div class="editor-row">
+            <span class="editor-label"><i class="dot-tag long"></i>Largo</span>
+            <div class="stepper-group">
+              <button type="button" class="step-btn" data-field="pomoLongBreakMins" data-delta="-1">−</button>
+              <input type="number" class="num-input" data-field="pomoLongBreakMins" min="1" max="180" />
+              <span class="unit-txt">m · c/</span>
+              <input type="number" class="num-input" data-field="pomoCyclesBeforeLong" min="1" max="12" style="width:30px" title="Pomodoros antes del descanso largo" />
+              <button type="button" class="step-btn" data-field="pomoCyclesBeforeLong" data-delta="1">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="editor-presets" aria-label="Preajustes rápidos">
+          <button type="button" class="preset-chip" data-work="25" data-break="5" data-long="15" title="Clásico: 25m trabajo / 5m descanso">25 / 5</button>
+          <button type="button" class="preset-chip" data-work="50" data-break="10" data-long="20" title="Profundo: 50m trabajo / 10m descanso">50 / 10</button>
+          <button type="button" class="preset-chip" data-work="45" data-break="15" data-long="25" title="Bloque: 45m trabajo / 15m descanso">45 / 15</button>
+          <button type="button" class="preset-chip" data-work="15" data-break="3" data-long="10" title="Sprint: 15m trabajo / 3m descanso">15 / 3</button>
+        </div>
+
+        <div class="editor-toggles">
+          <button type="button" class="toggle-chip" data-toggle="pomoSound">🔔 Sonido</button>
+          <button type="button" class="toggle-chip" data-toggle="pomoAutoStart">⚡ Auto-continuar</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const el = {
+    card: root.querySelector('.pomo-card'),
+    timerView: root.querySelector('.pomo-timer-view'),
+    editorView: root.querySelector('.pomo-editor-view'),
+    phaseBtns: [...root.querySelectorAll('.phase-btn')],
+    editBtn: root.querySelector('.edit-times-btn'),
+    doneBtn: root.querySelector('.done-btn'),
+    cfgSummary: root.querySelector('.cfg-summary'),
+    taskInput: root.querySelector('.pomo-task'),
+    timeDisplay: root.querySelector('.pomo-time'),
+    fill: root.querySelector('.pomo-fill'),
+    dots: root.querySelector('.pomo-dots'),
+    stats: root.querySelector('.pomo-stats'),
+    toggleBtn: root.querySelector('.toggle-btn'),
+    toggleIcon: root.querySelector('.toggle-icon'),
+    toggleLabel: root.querySelector('.toggle-label'),
+    resetBtn: root.querySelector('.reset-btn'),
+    skipBtn: root.querySelector('.skip-btn'),
+    nudgeBtns: [...root.querySelectorAll('.nudge-btn')],
+    numInputs: [...root.querySelectorAll('.num-input')],
+    stepBtns: [...root.querySelectorAll('.step-btn')],
+    presetChips: [...root.querySelectorAll('.preset-chip')],
+    toggleChips: [...root.querySelectorAll('.toggle-chip')],
+  };
+
+  // Cargar tarea guardada
+  try {
+    el.taskInput.value = localStorage.getItem(STORAGE_TASK_KEY) || '';
+  } catch {
+    // sin acceso a localStorage
+  }
+
+  el.taskInput.addEventListener('input', () => {
+    try {
+      localStorage.setItem(STORAGE_TASK_KEY, el.taskInput.value);
+    } catch {
+      // ignorar
+    }
+  });
+
+  function notifyState() {
+    onStateChange?.({
+      running,
+      phase,
+      remainingMs,
+      totalMs,
+      formatted: formatMs(remainingMs),
+      activeSession: running || remainingMs < totalMs,
+    });
+  }
+
+  function render() {
+    const s = getSettings();
+    el.card.dataset.phase = phase;
+    el.timerView.hidden = editing;
+    el.editorView.hidden = !editing;
+
+    el.phaseBtns.forEach((b) => b.classList.toggle('active', b.dataset.phase === phase));
+    el.cfgSummary.textContent = `${s.pomoWorkMins}/${s.pomoBreakMins}m`;
+    el.timeDisplay.textContent = formatMs(remainingMs);
+
+    const progress = totalMs > 0 ? Math.min(100, Math.max(0, ((totalMs - remainingMs) / totalMs) * 100)) : 0;
+    el.fill.style.width = `${progress.toFixed(1)}%`;
+
+    // Puntos de la ronda hacia el descanso largo
+    const targetCycles = Math.max(1, Number(s.pomoCyclesBeforeLong) || 4);
+    if (el.dots.childElementCount !== targetCycles) {
+      el.dots.replaceChildren(
+        ...Array.from({ length: targetCycles }, () => {
+          const i = document.createElement('i');
+          i.className = 'cycle-dot';
+          return i;
+        }),
+      );
+    }
+    [...el.dots.children].forEach((dot, idx) => {
+      dot.classList.toggle('done', idx < cycleInRound);
+      dot.classList.toggle('current', phase === 'work' && idx === cycleInRound);
+    });
+
+    completedToday = loadTodayCount();
+    el.stats.textContent = statusBanner || `🍅 ${completedToday} hoy`;
+
+    el.toggleIcon.textContent = running ? '⏸' : '▶';
+    el.toggleLabel.textContent = running ? 'Pausar' : remainingMs < totalMs ? 'Reanudar' : 'Iniciar';
+
+    // Sincronizar campos del editor
+    for (const input of el.numInputs) {
+      if (document.activeElement !== input) {
+        input.value = s[input.dataset.field] ?? '';
+      }
+    }
+    for (const chip of el.presetChips) {
+      chip.classList.toggle(
+        'active',
+        Number(chip.dataset.work) === s.pomoWorkMins && Number(chip.dataset.break) === s.pomoBreakMins,
+      );
+    }
+    for (const t of el.toggleChips) {
+      t.classList.toggle('on', Boolean(s[t.dataset.toggle]));
+    }
+
+    notifyState();
+  }
+
+  function stopInterval() {
+    clearInterval(tickTimer);
+    tickTimer = 0;
+  }
+
+  function setEditorOpen(open) {
+    editing = open;
+    render();
+  }
+
+  function switchPhase(nextPhase, { autoRun = false, banner = '' } = {}) {
+    stopInterval();
+    running = false;
+    phase = nextPhase;
+    totalMs = phaseDurationMs(nextPhase);
+    remainingMs = totalMs;
+    statusBanner = banner;
+    if (autoRun) start();
+    else render();
+  }
+
+  function completePhase(fromSkip = false) {
+    const s = getSettings();
+    stopInterval();
+    running = false;
+
+    const wasWork = phase === 'work';
+    if (wasWork && !fromSkip) {
+      completedToday = loadTodayCount() + 1;
+      saveTodayCount(completedToday);
+    }
+    if (wasWork) {
+      const targetCycles = Math.max(1, Number(s.pomoCyclesBeforeLong) || 4);
+      cycleInRound += 1;
+      const isLong = cycleInRound >= targetCycles;
+      if (isLong) cycleInRound = 0;
+
+      if (!fromSkip) {
+        if (s.pomoSound) playChime('workDone');
+        triggerFlash();
+      }
+      switchPhase(isLong ? 'longBreak' : 'break', {
+        autoRun: !fromSkip && Boolean(s.pomoAutoStart),
+        banner: fromSkip ? '' : isLong ? '¡Ronda completa! Descanso largo' : '¡Bien hecho! Toca descansar',
+      });
+    } else {
+      if (!fromSkip) {
+        if (s.pomoSound) playChime('breakDone');
+        triggerFlash();
+      }
+      switchPhase('work', {
+        autoRun: !fromSkip && Boolean(s.pomoAutoStart),
+        banner: fromSkip ? '' : '¡Descanso listo! A enfocarse',
+      });
+    }
+  }
+
+  function triggerFlash() {
+    el.card.classList.remove('completed-flash');
+    void el.card.offsetWidth;
+    el.card.classList.add('completed-flash');
+  }
+
+  function tick() {
+    if (!running) return;
+    remainingMs = Math.max(0, endAt - Date.now());
+    if (remainingMs <= 0) {
+      completePhase(false);
+      return;
+    }
+    render();
+  }
+
+  function start() {
+    if (running) return;
+    if (remainingMs <= 0) remainingMs = phaseDurationMs(phase);
+    statusBanner = '';
+    running = true;
+    endAt = Date.now() + remainingMs;
+    stopInterval();
+    tickTimer = setInterval(tick, 250);
+    render();
+  }
+
+  function pause() {
+    if (!running) return;
+    remainingMs = Math.max(0, endAt - Date.now());
+    running = false;
+    stopInterval();
+    render();
+  }
+
+  function reset() {
+    stopInterval();
+    running = false;
+    statusBanner = '';
+    totalMs = phaseDurationMs(phase);
+    remainingMs = totalMs;
+    render();
+  }
+
+  function nudgeMinutes(deltaMins) {
+    const deltaMs = deltaMins * 60 * 1000;
+    const next = Math.max(10_000, Math.min(240 * 60 * 1000, remainingMs + deltaMs));
+    const diff = next - remainingMs;
+    remainingMs = next;
+    totalMs = Math.max(totalMs + diff, remainingMs);
+    if (running) endAt += diff;
+    statusBanner = '';
+    render();
+  }
+
+  function applyDurationPatch(patch) {
+    const prevDuration = phaseDurationMs(phase);
+    const wasUntouched = !running && remainingMs === prevDuration;
+    onPatchSettings(patch);
+    const nextDuration = phaseDurationMs(phase);
+    if (wasUntouched) {
+      totalMs = nextDuration;
+      remainingMs = nextDuration;
+    } else if (!running && remainingMs > nextDuration) {
+      totalMs = nextDuration;
+      remainingMs = nextDuration;
+    }
+    render();
+  }
+
+  // --- Eventos de la interfaz ------------------------------------------
+
+  el.phaseBtns.forEach((btn) =>
+    btn.addEventListener('click', () => switchPhase(btn.dataset.phase)),
+  );
+
+  el.editBtn.addEventListener('click', () => setEditorOpen(true));
+  el.doneBtn.addEventListener('click', () => setEditorOpen(false));
+  el.timeDisplay.addEventListener('dblclick', () => setEditorOpen(true));
+
+  el.toggleBtn.addEventListener('click', () => (running ? pause() : start()));
+  el.resetBtn.addEventListener('click', reset);
+  el.skipBtn.addEventListener('click', () => completePhase(true));
+
+  el.nudgeBtns.forEach((btn) =>
+    btn.addEventListener('click', (e) => {
+      const base = Number(btn.dataset.nudge) || 1;
+      nudgeMinutes(e.shiftKey ? base * 5 : base);
+    }),
+  );
+
+  el.stats.addEventListener('dblclick', () => {
+    completedToday = 0;
+    saveTodayCount(0);
+    statusBanner = '';
+    render();
+  });
+
+  const bounds = {
+    pomoWorkMins: [1, 240],
+    pomoBreakMins: [1, 120],
+    pomoLongBreakMins: [1, 180],
+    pomoCyclesBeforeLong: [1, 12],
+  };
+
+  function clampField(field, val) {
+    const [min, max] = bounds[field] || [1, 180];
+    return Math.min(max, Math.max(min, Math.round(Number(val) || min)));
+  }
+
+  el.stepBtns.forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const field = btn.dataset.field;
+      const delta = Number(btn.dataset.delta) || 0;
+      const curr = Number(getSettings()[field]) || 1;
+      applyDurationPatch({ [field]: clampField(field, curr + delta) });
+    }),
+  );
+
+  el.numInputs.forEach((input) => {
+    const commit = () => {
+      const field = input.dataset.field;
+      const val = clampField(field, input.value);
+      input.value = val;
+      applyDurationPatch({ [field]: val });
+    };
+    input.addEventListener('change', commit);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        commit();
+        input.blur();
+      }
+    });
+    input.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const field = input.dataset.field;
+        const curr = Number(getSettings()[field]) || 1;
+        const delta = e.deltaY < 0 ? 1 : -1;
+        const val = clampField(field, curr + delta);
+        input.value = val;
+        applyDurationPatch({ [field]: val });
+      },
+      { passive: false },
+    );
+  });
+
+  el.presetChips.forEach((chip) =>
+    chip.addEventListener('click', () => {
+      applyDurationPatch({
+        pomoWorkMins: Number(chip.dataset.work),
+        pomoBreakMins: Number(chip.dataset.break),
+        pomoLongBreakMins: Number(chip.dataset.long),
+      });
+    }),
+  );
+
+  el.toggleChips.forEach((chip) =>
+    chip.addEventListener('click', () => {
+      const key = chip.dataset.toggle;
+      onPatchSettings({ [key]: !getSettings()[key] });
+      render();
+    }),
+  );
+
+  // Atajo de teclado: barra espaciadora para iniciar/pausar cuando estamos en Pomodoro
+  window.addEventListener('keydown', (e) => {
+    if (getSettings().mode !== 'pomodoro') return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (e.code === 'Space' && !editing) {
+      e.preventDefault();
+      if (running) pause();
+      else start();
+    } else if (e.key === 'Escape' && editing) {
+      setEditorOpen(false);
+    }
+  });
+
+  render();
+
+  return {
+    settingsChanged() {
+      const nextDuration = phaseDurationMs(phase);
+      if (!running && remainingMs === totalMs) {
+        totalMs = nextDuration;
+        remainingMs = nextDuration;
+      }
+      render();
+    },
+    isRunning: () => running,
+  };
+}

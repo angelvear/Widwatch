@@ -1,29 +1,75 @@
-// Anfitrión de temas de WidWatch.
+// Anfitrión de temas y modo Pomodoro de WidWatch.
 //
-// Carga el tema elegido, le pasa la hora en cada "tick" y reacciona a los
-// cambios de ajustes que llegan desde el menú. Funciona igual dentro de Tauri
-// que en un navegador normal (útil para diseñar temas): abre
-// index.html?theme=analog en cualquier servidor estático.
+// Carga el tema elegido, reparte el "tick" al reloj, gestiona la pestaña
+// de Pomodoro y reacciona a los cambios de ajustes que llegan desde el menú.
+// Funciona igual dentro de Tauri que en un navegador normal.
+
+import { createPomodoro, POMODORO_SIZE } from './pomodoro.js';
 
 const TAURI = window.__TAURI__ ?? null;
 const invoke = (cmd, args) => (TAURI ? TAURI.core.invoke(cmd, args) : Promise.resolve());
 
-const stage = document.getElementById('stage');
-const themeCss = document.getElementById('theme-css');
-const params = new URLSearchParams(location.search);
+const STORAGE_SETTINGS_KEY = 'widwatch:settings';
+const TAB_BAR_HEIGHT = 34;
+const INTERACTIVE_SELECTOR = 'button, input, textarea, select, a, label, [data-no-drag]';
 
-/** Ajustes por defecto cuando no estamos dentro de la app (modo navegador). */
+const widget = document.getElementById('widget');
+const stage = document.getElementById('stage');
+const pomoStage = document.getElementById('pomodoro-stage');
+const themeCss = document.getElementById('theme-css');
+const pomoBadge = document.getElementById('pomo-tab-badge');
+const modeTabBtns = [...document.querySelectorAll('.mode-tab')];
+
+const params = new URLSearchParams(location.search);
+const hideTabs = params.get('notabs') === '1';
+const isIsolatedPreview = params.get('preview') === '1';
+
+if (hideTabs) widget.classList.add('no-tabs');
+
+function loadBrowserSettings() {
+  if (TAURI || isIsolatedPreview) return {};
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_SETTINGS_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function saveBrowserSettings(next) {
+  if (TAURI || isIsolatedPreview) return;
+  try {
+    localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(next));
+  } catch {
+    // ignorar si localStorage no está disponible
+  }
+}
+
+const savedBrowser = loadBrowserSettings();
+
+/** Ajustes activos (en navegador usa URL > localStorage > valores por defecto). */
 let settings = {
-  theme: params.get('theme') ?? 'digital',
-  scale: Number(params.get('scale') ?? 1),
-  hour24: params.get('hour24') !== '0',
-  showSeconds: params.get('seconds') !== '0',
+  mode: params.get('mode') ?? savedBrowser.mode ?? 'clock',
+  theme: params.get('theme') ?? savedBrowser.theme ?? 'digital',
+  scale: Number(params.get('scale') ?? savedBrowser.scale ?? 1),
+  locked: Boolean(savedBrowser.locked ?? false),
+  hour24: params.has('hour24') ? params.get('hour24') !== '0' : (savedBrowser.hour24 ?? true),
+  showSeconds: params.has('seconds')
+    ? params.get('seconds') !== '0'
+    : (savedBrowser.showSeconds ?? true),
+  pomoWorkMins: Number(params.get('work') ?? savedBrowser.pomoWorkMins ?? 25),
+  pomoBreakMins: Number(params.get('break') ?? savedBrowser.pomoBreakMins ?? 5),
+  pomoLongBreakMins: Number(savedBrowser.pomoLongBreakMins ?? 15),
+  pomoCyclesBeforeLong: Number(savedBrowser.pomoCyclesBeforeLong ?? 4),
+  pomoAutoStart: Boolean(savedBrowser.pomoAutoStart ?? false),
+  pomoSound: savedBrowser.pomoSound ?? true,
 };
 
 let manifests = new Map();
 let current = null; // { id, manifest, module, root, ctx }
+let pomodoro = null;
 let rafId = 0;
 let timerId = 0;
+let lastTooltip = 'WidWatch';
 
 async function loadManifests() {
   const ids = await fetch('themes/themes.json').then((r) => r.json());
@@ -59,7 +105,7 @@ function stopTicking() {
 
 function startTicking() {
   stopTicking();
-  if (!current) return;
+  if (!current || settings.mode !== 'clock' || document.hidden) return;
   const { module, ctx, manifest } = current;
 
   if (manifest.tick === 'frame') {
@@ -79,14 +125,57 @@ function startTicking() {
   }
 }
 
-function applySize(manifest) {
-  const { width, height } = manifest.size ?? { width: 300, height: 120 };
+function updateTooltip(text) {
+  if (!TAURI || text === lastTooltip) return;
+  lastTooltip = text;
+  invoke('set_tray_tooltip', { text });
+}
+
+function syncChrome() {
+  const isPomo = settings.mode === 'pomodoro';
+  widget.dataset.mode = settings.mode;
+  widget.dataset.skin = settings.theme;
+  widget.classList.toggle('is-locked', Boolean(settings.locked));
+
+  modeTabBtns.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.mode === settings.mode);
+  });
+
+  stage.hidden = isPomo;
+  pomoStage.hidden = !isPomo;
+}
+
+function applySize() {
+  const tabH = hideTabs ? 0 : TAB_BAR_HEIGHT;
   const scale = settings.scale || 1;
-  stage.style.width = `${width}px`;
-  stage.style.height = `${height}px`;
-  stage.style.transform = `scale(${scale})`;
-  stage.style.setProperty('--widwatch-scale', scale);
-  return invoke('resize_window', { width: width * scale, height: height * scale });
+  let contentW;
+  let contentH;
+
+  if (settings.mode === 'pomodoro') {
+    contentW = POMODORO_SIZE.width;
+    contentH = POMODORO_SIZE.height;
+  } else {
+    const size = current?.manifest?.size ?? { width: 340, height: 140 };
+    contentW = size.width;
+    contentH = size.height;
+    stage.style.width = `${contentW}px`;
+    stage.style.height = `${contentH}px`;
+  }
+
+  const totalW = Math.max(contentW, hideTabs ? 0 : 200);
+  const totalH = contentH + tabH;
+
+  widget.style.width = `${totalW}px`;
+  widget.style.height = `${totalH}px`;
+  widget.style.transform = `scale(${scale})`;
+
+  return invoke('resize_window', { width: totalW * scale, height: totalH * scale });
+}
+
+function animateEnter(target) {
+  target.classList.remove('entering');
+  void target.offsetWidth;
+  target.classList.add('entering');
 }
 
 async function mountTheme(id) {
@@ -107,39 +196,93 @@ async function mountTheme(id) {
   const ctx = makeContext(manifest);
   current = { id: manifest.id, manifest, module, root, ctx };
   module.mount(root, ctx);
-  await applySize(manifest);
+  module.update?.(new Date(), ctx);
 
-  stage.classList.remove('entering');
-  void stage.offsetWidth; // reinicia la animación de entrada
-  stage.classList.add('entering');
-  startTicking();
+  syncChrome();
+  await applySize();
+
+  if (settings.mode === 'clock') {
+    animateEnter(stage);
+    startTicking();
+  }
+}
+
+async function patchSettings(patch) {
+  const prev = { ...settings };
+  settings = { ...settings, ...patch };
+  saveBrowserSettings(settings);
+
+  if (TAURI) {
+    const saved = await invoke('update_settings', { patch });
+    if (saved) settings = { ...settings, ...saved };
+  }
+
+  await handleSettingsTransition(prev);
 }
 
 async function applySettings(next) {
-  const prev = settings;
+  const prev = { ...settings };
   settings = { ...settings, ...next };
+  saveBrowserSettings(settings);
+  await handleSettingsTransition(prev);
+}
 
+async function handleSettingsTransition(prev) {
   if (!current || prev.theme !== settings.theme) {
     await mountTheme(settings.theme);
+    pomodoro?.settingsChanged();
     return;
   }
 
   current.ctx.settings = { ...settings };
-  if (prev.scale !== settings.scale) await applySize(current.manifest);
-  current.module.settingsChanged?.(current.ctx);
-  current.module.update?.(new Date(), current.ctx);
+  syncChrome();
+
+  if (prev.mode !== settings.mode || prev.scale !== settings.scale) {
+    await applySize();
+  }
+
+  if (prev.mode !== settings.mode) {
+    if (settings.mode === 'pomodoro') {
+      stopTicking();
+      animateEnter(pomoStage);
+    } else {
+      current.module.update?.(new Date(), current.ctx);
+      animateEnter(stage);
+      startTicking();
+    }
+  } else if (settings.mode === 'clock') {
+    current.module.settingsChanged?.(current.ctx);
+    current.module.update?.(new Date(), current.ctx);
+  }
+
+  pomodoro?.settingsChanged();
 }
 
-// Arrastrar el reloj con el botón izquierdo, menú con el derecho.
-stage.addEventListener('mousedown', (e) => {
-  if (e.button === 0 && TAURI) TAURI.window.getCurrentWindow().startDragging();
+// Cambio de pestaña (Reloj <-> Pomodoro)
+modeTabBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const nextMode = btn.dataset.mode;
+    if (nextMode && nextMode !== settings.mode) {
+      patchSettings({ mode: nextMode });
+    }
+  });
 });
+
+// Arrastrar la ventana con clic izquierdo fuera de botones y campos editables.
+widget.addEventListener('mousedown', (e) => {
+  if (e.button !== 0 || !TAURI) return;
+  if (e.target.closest(INTERACTIVE_SELECTOR)) return;
+  TAURI.window.getCurrentWindow().startDragging();
+});
+
+// Menú contextual con clic derecho (excepto dentro de campos de texto para permitir copiar/pegar).
 window.addEventListener('contextmenu', (e) => {
+  if (e.target.closest('input, textarea')) return;
   e.preventDefault();
   invoke('show_context_menu');
 });
 
-// Ahorra batería: si la ventana no se ve, no animamos.
+// Ahorra batería en las animaciones del reloj cuando la ventana está oculta.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopTicking();
   else startTicking();
@@ -156,7 +299,32 @@ async function boot() {
     await TAURI.event.listen('settings-changed', (e) => applySettings(e.payload));
   }
 
+  pomodoro = createPomodoro({
+    root: pomoStage,
+    getSettings: () => settings,
+    onPatchSettings: (patch) => {
+      patchSettings(patch);
+    },
+    onStateChange: ({ running, phase, formatted, activeSession }) => {
+      widget.classList.toggle('pomo-running', running);
+      const showBadge = settings.mode === 'clock' && activeSession;
+      pomoBadge.hidden = !showBadge;
+      if (showBadge) pomoBadge.textContent = formatted;
+
+      if (running) {
+        const label = phase === 'work' ? 'Trabajo' : phase === 'break' ? 'Descanso' : 'Descanso largo';
+        updateTooltip(`WidWatch · ${label} ${formatted}`);
+      } else {
+        updateTooltip('WidWatch');
+      }
+    },
+  });
+
   await mountTheme(settings.theme);
+  if (settings.mode === 'pomodoro') {
+    stopTicking();
+    animateEnter(pomoStage);
+  }
   await invoke('clock_ready');
 }
 

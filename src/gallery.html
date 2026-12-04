@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <title>WidWatch · Galería de temas</title>
+  <title>WidWatch · Galería y Pomodoro</title>
   <style>
     body {
       margin: 0;
@@ -16,46 +16,148 @@
                   radial-gradient(circle at 80% 70%, #b0507a, transparent 55%),
                   #1b2a4a;
     }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
     h1 { margin: 0 0 4px; font-weight: 600; }
-    p.hint { margin: 0 0 24px; opacity: 0.75; }
+    p.hint { margin: 0; opacity: 0.78; font-size: 14px; }
+    .page-tabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(12, 16, 30, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .page-tab {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.75);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 8px 18px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+    .page-tab:hover { color: #fff; }
+    .page-tab.active {
+      background: rgba(143, 166, 255, 0.28);
+      color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(143, 166, 255, 0.45);
+    }
+    .controls {
+      margin: 0 0 22px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      align-items: center;
+      font-size: 14px;
+    }
     .grid { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
     figure { margin: 0; }
     figcaption { margin-top: 8px; font-size: 14px; opacity: 0.85; }
-    iframe { border: 1px dashed rgba(255, 255, 255, 0.25); display: block; background: transparent; }
-    label { margin-right: 16px; }
+    iframe { border: 1px dashed rgba(255, 255, 255, 0.25); display: block; background: transparent; border-radius: 12px; }
+    label { cursor: pointer; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
-  <h1>Galería de temas</h1>
-  <p class="hint">Vista previa de todos los temas. La línea discontinua marca el borde de la ventana.</p>
-  <p>
-    <label><input type="checkbox" id="h24" checked /> 24 h</label>
-    <label><input type="checkbox" id="sec" checked /> Segundos</label>
-  </p>
-  <div class="grid" id="grid"></div>
+  <header>
+    <div>
+      <h1>WidWatch</h1>
+      <p class="hint">Vista previa interactiva de los relojes y del modo Pomodoro. La línea discontinua marca el borde de la ventana.</p>
+    </div>
+    <nav class="page-tabs" aria-label="Sección">
+      <button type="button" class="page-tab active" data-tab="clocks">🕒 Relojes</button>
+      <button type="button" class="page-tab" data-tab="pomodoro">🍅 Pomodoro</button>
+    </nav>
+  </header>
+
+  <section id="sec-clocks">
+    <div class="controls">
+      <label><input type="checkbox" id="h24" checked /> 24 h</label>
+      <label><input type="checkbox" id="sec" checked /> Segundos</label>
+      <label><input type="checkbox" id="showTabs" checked /> Mostrar pestaña en cada widget</label>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section id="sec-pomodoro" hidden>
+    <div class="controls">
+      <span>Prueba el modo Pomodoro con la estética de cada tema de reloj (haz clic en <b>25/5m ✎</b> para editar trabajo + descanso):</span>
+    </div>
+    <div class="grid" id="pomo-grid"></div>
+  </section>
 
   <script type="module">
     const grid = document.getElementById('grid');
+    const pomoGrid = document.getElementById('pomo-grid');
+    const secClocks = document.getElementById('sec-clocks');
+    const secPomodoro = document.getElementById('sec-pomodoro');
+    const tabBtns = [...document.querySelectorAll('.page-tab')];
+    const h24 = document.getElementById('h24');
+    const sec = document.getElementById('sec');
+    const showTabs = document.getElementById('showTabs');
+
+    const TAB_H = 34;
+    const POMO_W = 360;
+    const POMO_H = 264;
+
     const ids = await fetch('themes/themes.json').then((r) => r.json());
     const manifests = await Promise.all(
       ids.map((id) => fetch(`themes/${id}/manifest.json`).then((r) => r.json()).then((m) => ({ ...m, id }))),
     );
 
-    function render() {
-      const q = `hour24=${h24.checked ? 1 : 0}&seconds=${sec.checked ? 1 : 0}`;
+    function renderClocks() {
+      const tabsOn = showTabs.checked;
+      const q = `preview=1&hour24=${h24.checked ? 1 : 0}&seconds=${sec.checked ? 1 : 0}&notabs=${tabsOn ? 0 : 1}`;
       grid.replaceChildren(
         ...manifests.map((m) => {
+          const w = Math.max(m.size.width, tabsOn ? 200 : 0);
+          const h = m.size.height + (tabsOn ? TAB_H : 0);
           const fig = document.createElement('figure');
           fig.innerHTML = `
-            <iframe src="index.html?theme=${m.id}&${q}" width="${m.size.width}" height="${m.size.height}"
+            <iframe src="index.html?theme=${m.id}&${q}" width="${w}" height="${h}"
                     allowtransparency="true"></iframe>
             <figcaption><b>${m.name}</b> · ${m.author}</figcaption>`;
           return fig;
         }),
       );
     }
-    h24.onchange = sec.onchange = render;
-    render();
+
+    function renderPomodoros() {
+      pomoGrid.replaceChildren(
+        ...manifests.map((m) => {
+          const fig = document.createElement('figure');
+          fig.innerHTML = `
+            <iframe src="index.html?preview=1&mode=pomodoro&theme=${m.id}" width="${POMO_W}" height="${POMO_H + TAB_H}"
+                    allowtransparency="true"></iframe>
+            <figcaption>Pomodoro · estilo <b>${m.name}</b></figcaption>`;
+          return fig;
+        }),
+      );
+    }
+
+    tabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const isPomo = btn.dataset.tab === 'pomodoro';
+        tabBtns.forEach((b) => b.classList.toggle('active', b === btn));
+        secClocks.hidden = isPomo;
+        secPomodoro.hidden = !isPomo;
+        if (isPomo && !pomoGrid.childElementCount) renderPomodoros();
+      });
+    });
+
+    h24.onchange = sec.onchange = showTabs.onchange = renderClocks;
+    renderClocks();
   </script>
 </body>
 </html>

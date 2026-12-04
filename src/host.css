@@ -11,22 +11,132 @@ body {
   cursor: default;
 }
 
-#stage {
+#widget {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   transform-origin: 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
-/* Al cambiar de tema, el nuevo aparece con un fundido suave. */
-#stage.entering {
-  animation: widwatch-enter 0.35s ease-out;
+/* --- Barra de pestañas (Reloj / Pomodoro) ---------------------------- */
+
+#mode-tabs {
+  width: 100%;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding-top: 2px;
+  z-index: 20;
+}
+
+#widget.no-tabs #mode-tabs {
+  display: none;
+}
+
+.tabs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(16, 18, 30, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(8px);
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  transition: opacity 0.25s ease, transform 0.2s ease, background 0.25s ease;
+}
+
+/* En modo reloj se atenúa suavemente cuando no se usa para no distraer */
+#widget[data-mode="clock"]:not(:hover):not(.pomo-running) .tabs-pill {
+  opacity: 0.42;
+}
+
+#widget.is-locked .tabs-pill {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mode-tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(242, 244, 251, 0.68);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 4px 11px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.mode-tab:hover {
+  color: #ffffff;
+}
+
+.mode-tab.active {
+  background: rgba(143, 166, 255, 0.24);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(143, 166, 255, 0.35);
+}
+
+.tab-badge {
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 107, 74, 0.26);
+  color: #ffb4a2;
+  border: 1px solid rgba(255, 107, 74, 0.4);
+}
+
+.tab-badge[hidden] {
+  display: none;
+}
+
+/* Adaptación sutil de la pestaña para temas claros */
+#widget[data-skin="analog"] .tabs-pill,
+#widget[data-skin="anadigi"] .tabs-pill {
+  background: rgba(29, 32, 51, 0.86);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* --- Escenarios de Reloj y Pomodoro ---------------------------------- */
+
+#stage,
+#pomodoro-stage {
+  position: relative;
+  flex-shrink: 0;
+}
+
+#stage[hidden],
+#pomodoro-stage[hidden] {
+  display: none !important;
+}
+
+/* Al cambiar de tema o de pestaña, el contenido entra con un fundido suave. */
+.entering {
+  animation: widwatch-enter 0.32s ease-out;
 }
 
 @keyframes widwatch-enter {
-  from { opacity: 0; transform: scale(var(--widwatch-scale, 1)) translateY(4px); }
-  to   { opacity: 1; transform: scale(var(--widwatch-scale, 1)); }
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #stage.entering { animation: none; }
+  .entering { animation: none; }
+  .tabs-pill, .mode-tab { transition: none; }
 }

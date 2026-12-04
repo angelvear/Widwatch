@@ -7,6 +7,7 @@ Reloj de escritorio para Windows, ligero, de código abierto y con **temas cread
 ## Qué hace
 
 - Ventana **transparente y sin bordes** que puedes arrastrar a cualquier sitio (recuerda la posición).
+- Pestaña integrada para alternar entre **Reloj** y **Modo Pomodoro** (con tiempos de trabajo, descanso corto y descanso largo editables, preajustes rápidos, objetivo de enfoque, contador diario y aviso sonoro).
 - Tres modos: **normal**, **siempre encima** o **pegado al escritorio** (como un widget).
 - **Bloquear**: los clics atraviesan el reloj para que no estorbe.
 - Menú en la **bandeja del sistema** y con **clic derecho** sobre el reloj: tema, tamaño (50–200 %), formato 24 h, segundos, iniciar con Windows.

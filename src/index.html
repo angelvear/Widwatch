@@ -5,10 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>WidWatch</title>
   <link rel="stylesheet" href="host.css" />
+  <link rel="stylesheet" href="pomodoro.css" />
   <link rel="stylesheet" id="theme-css" />
 </head>
 <body>
-  <main id="stage"></main>
+  <div id="widget">
+    <nav id="mode-tabs" aria-label="Modo de WidWatch">
+      <div class="tabs-pill" data-no-drag>
+        <button type="button" class="mode-tab active" data-mode="clock" title="Modo reloj">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <path d="M8 4.5V8l2.4 1.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Reloj</span>
+        </button>
+        <button type="button" class="mode-tab" data-mode="pomodoro" title="Modo Pomodoro">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+            <path d="M6.2 2.2c.8.6 1.4.9 1.8.9s1-.3 1.8-.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+            <circle cx="8" cy="9.1" r="5.3" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <path d="M8 6.4v2.8l1.9 1.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Pomodoro</span>
+          <span class="tab-badge" id="pomo-tab-badge" hidden></span>
+        </button>
+      </div>
+    </nav>
+    <main id="stage"></main>
+    <section id="pomodoro-stage" hidden></section>
+  </div>
   <script type="module" src="host.js"></script>
 </body>
 </html>

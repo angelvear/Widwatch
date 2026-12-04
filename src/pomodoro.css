@@ -1,0 +1,644 @@
+/* Vista Pomodoro de WidWatch: mantiene la estética de cada tema de reloj. */
+
+#pomodoro-stage {
+  width: 360px;
+  height: 264px;
+  box-sizing: border-box;
+  padding: 4px 8px 8px;
+}
+
+.pomo-card {
+  /* Variables por defecto (tema Digital minimal) */
+  --pomo-bg: linear-gradient(160deg, rgba(30, 33, 52, 0.90), rgba(14, 16, 28, 0.92));
+  --pomo-border: rgba(255, 255, 255, 0.10);
+  --pomo-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  --pomo-ink: #f2f4fb;
+  --pomo-muted: rgba(242, 244, 251, 0.58);
+  --pomo-surface: rgba(255, 255, 255, 0.06);
+  --pomo-surface-hover: rgba(255, 255, 255, 0.12);
+  --pomo-work: #8fa6ff;
+  --pomo-break: #5eead4;
+  --pomo-long: #c084fc;
+  --pomo-accent: var(--pomo-work);
+  --pomo-btn-ink: #0e1120;
+  --pomo-font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --pomo-font-time: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --pomo-radius: 22px;
+  --pomo-time-weight: 300;
+  --pomo-time-shadow: 0 0 18px color-mix(in srgb, var(--pomo-accent) 38%, transparent);
+
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 13px 16px;
+  border-radius: var(--pomo-radius);
+  background: var(--pomo-bg);
+  border: 1px solid var(--pomo-border);
+  box-shadow: var(--pomo-shadow);
+  color: var(--pomo-ink);
+  font-family: var(--pomo-font-ui);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+/* Color de acento según la fase activa */
+.pomo-card[data-phase="work"] { --pomo-accent: var(--pomo-work); }
+.pomo-card[data-phase="break"] { --pomo-accent: var(--pomo-break); }
+.pomo-card[data-phase="longBreak"] { --pomo-accent: var(--pomo-long); }
+
+/* --- Pieles según el tema de reloj seleccionado ---------------------- */
+
+/* Analógico clásico: esfera crema cálida con tinta azul marino y coral */
+#widget[data-skin="analog"] .pomo-card {
+  --pomo-bg: linear-gradient(165deg, #f7f4ec, #ebe5d6);
+  --pomo-border: #1d2033;
+  --pomo-ink: #1d2033;
+  --pomo-muted: rgba(29, 32, 51, 0.62);
+  --pomo-surface: rgba(29, 32, 51, 0.07);
+  --pomo-surface-hover: rgba(29, 32, 51, 0.14);
+  --pomo-work: #ff6b4a;
+  --pomo-break: #1f9d8b;
+  --pomo-long: #4f5bd5;
+  --pomo-btn-ink: #ffffff;
+  --pomo-time-weight: 600;
+  --pomo-time-shadow: none;
+  border-width: 3px;
+}
+
+/* Flip clock: carcasa industrial oscura y tipografía condensada */
+#widget[data-skin="flip"] .pomo-card {
+  --pomo-bg: linear-gradient(180deg, rgba(35, 37, 46, 0.96) 0%, rgba(22, 24, 31, 0.96) 100%);
+  --pomo-border: rgba(255, 255, 255, 0.08);
+  --pomo-ink: #f4f1ea;
+  --pomo-muted: rgba(244, 241, 234, 0.56);
+  --pomo-work: #f59e0b;
+  --pomo-break: #34d399;
+  --pomo-long: #60a5fa;
+  --pomo-btn-ink: #14151b;
+  --pomo-font-time: "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+  --pomo-radius: 18px;
+  --pomo-time-weight: 600;
+  --pomo-time-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* Matriz de puntos: panel LED de estación con brillo intenso */
+#widget[data-skin="dotmatrix"] .pomo-card {
+  --pomo-bg: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px) 0 0 / 8px 8px,
+             rgba(6, 6, 9, 0.93);
+  --pomo-border: rgba(255, 255, 255, 0.12);
+  --pomo-ink: #ffffff;
+  --pomo-muted: rgba(255, 255, 255, 0.56);
+  --pomo-work: #ffffff;
+  --pomo-break: #4ade80;
+  --pomo-long: #38bdf8;
+  --pomo-btn-ink: #090a0f;
+  --pomo-font-time: Consolas, "Cascadia Mono", "Courier New", monospace;
+  --pomo-radius: 18px;
+  --pomo-time-weight: 700;
+  --pomo-time-shadow: 0 0 10px color-mix(in srgb, var(--pomo-accent) 65%, transparent);
+}
+
+/* Ana-Digi retro: bisel champán + estética LCD de los 80 */
+#widget[data-skin="anadigi"] .pomo-card {
+  --pomo-bg: linear-gradient(160deg, #dfd4b6, #c9bc98);
+  --pomo-border: rgba(60, 50, 30, 0.45);
+  --pomo-ink: #2b271d;
+  --pomo-muted: rgba(43, 39, 29, 0.65);
+  --pomo-surface: rgba(43, 47, 34, 0.10);
+  --pomo-surface-hover: rgba(43, 47, 34, 0.18);
+  --pomo-work: #b83728;
+  --pomo-break: #1f6f58;
+  --pomo-long: #335c81;
+  --pomo-btn-ink: #f6eedb;
+  --pomo-font-time: Consolas, "Courier New", monospace;
+  --pomo-radius: 24px;
+  --pomo-time-weight: 700;
+  --pomo-time-shadow: none;
+}
+
+/* En palabras: estilo editorial cálido con serif y dorado */
+#widget[data-skin="text"] .pomo-card {
+  --pomo-bg: linear-gradient(160deg, rgba(28, 24, 22, 0.90), rgba(15, 13, 12, 0.92));
+  --pomo-border: rgba(255, 210, 122, 0.18);
+  --pomo-ink: #ffffff;
+  --pomo-muted: rgba(255, 255, 255, 0.62);
+  --pomo-work: #ffd27a;
+  --pomo-break: #86efac;
+  --pomo-long: #a5b4fc;
+  --pomo-btn-ink: #1c160c;
+  --pomo-font-time: Georgia, "Times New Roman", serif;
+  --pomo-time-weight: 700;
+}
+
+/* Destello al terminar una fase */
+.pomo-card.completed-flash {
+  animation: pomo-flash 0.9s ease-out 2;
+}
+
+@keyframes pomo-flash {
+  0%, 100% { box-shadow: var(--pomo-shadow); }
+  50% {
+    box-shadow: 0 0 0 2px var(--pomo-accent), 0 0 28px color-mix(in srgb, var(--pomo-accent) 55%, transparent);
+  }
+}
+
+/* --- Vistas internas (Temporizador vs Editor de tiempos) ------------- */
+
+.pomo-view {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  gap: 6px;
+}
+
+.pomo-view[hidden] {
+  display: none !important;
+}
+
+/* --- Cabecera: selector de fase + botón editar tiempos --------------- */
+
+.pomo-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pomo-phases {
+  display: inline-flex;
+  background: var(--pomo-surface);
+  padding: 2px;
+  border-radius: 999px;
+  gap: 2px;
+}
+
+.phase-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--pomo-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.phase-btn:hover {
+  color: var(--pomo-ink);
+}
+
+.phase-btn.active {
+  background: color-mix(in srgb, var(--pomo-accent) 22%, transparent);
+  color: var(--pomo-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pomo-accent) 48%, transparent);
+}
+
+.edit-times-btn {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--pomo-ink) 14%, transparent);
+  background: var(--pomo-surface);
+  color: var(--pomo-ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.edit-times-btn:hover {
+  background: var(--pomo-surface-hover);
+  border-color: var(--pomo-accent);
+}
+
+/* --- Nota rápida de tarea / enfoque ---------------------------------- */
+
+.pomo-task {
+  appearance: none;
+  border: 0;
+  border-bottom: 1px dashed transparent;
+  background: transparent;
+  color: var(--pomo-ink);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  width: 100%;
+  padding: 2px 6px;
+  box-sizing: border-box;
+  outline: none;
+  opacity: 0.85;
+  transition: border-color 0.18s ease, opacity 0.18s ease, background 0.18s ease;
+  border-radius: 6px;
+}
+
+.pomo-task::placeholder {
+  color: var(--pomo-muted);
+}
+
+.pomo-task:hover {
+  border-bottom-color: color-mix(in srgb, var(--pomo-ink) 20%, transparent);
+}
+
+.pomo-task:focus {
+  opacity: 1;
+  background: var(--pomo-surface);
+  border-bottom-color: var(--pomo-accent);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* --- Cuenta atrás principal + ajuste rápido ±1m ---------------------- */
+
+.pomo-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+#widget[data-skin="anadigi"] .pomo-time-wrap {
+  background: #bfc4a8;
+  color: #2b2f22;
+  padding: 4px 14px;
+  border-radius: 8px;
+  border: 1.5px solid #6e6a5c;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.18);
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+
+#widget[data-skin="anadigi"] .pomo-card:hover .pomo-time-wrap {
+  background: #98ebd8;
+  box-shadow: 0 0 12px rgba(111, 230, 210, 0.55), inset 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+.pomo-time {
+  font-family: var(--pomo-font-time);
+  font-size: 54px;
+  font-weight: var(--pomo-time-weight);
+  line-height: 1;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--pomo-time-shadow);
+  cursor: pointer;
+}
+
+.nudge-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: var(--pomo-surface);
+  color: var(--pomo-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 7px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.nudge-btn:hover {
+  color: var(--pomo-ink);
+  background: var(--pomo-surface-hover);
+  border-color: color-mix(in srgb, var(--pomo-ink) 16%, transparent);
+}
+
+/* --- Barra de progreso y contador de ciclos -------------------------- */
+
+.pomo-progress-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pomo-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--pomo-surface);
+  overflow: hidden;
+}
+
+.pomo-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: var(--pomo-accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--pomo-accent) 60%, transparent);
+  transition: width 0.3s linear, background 0.25s ease;
+}
+
+.pomo-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--pomo-muted);
+}
+
+.pomo-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cycle-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--pomo-ink) 18%, transparent);
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.cycle-dot.done {
+  background: var(--pomo-accent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--pomo-accent) 65%, transparent);
+}
+
+.cycle-dot.current {
+  box-shadow: inset 0 0 0 1.5px var(--pomo-accent);
+}
+
+.pomo-stats {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--pomo-muted);
+  font: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pomo-stats:hover {
+  color: var(--pomo-ink);
+}
+
+/* --- Botonera inferior (Reiniciar / Iniciar / Saltar) ---------------- */
+
+.pomo-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.icon-btn {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--pomo-ink) 12%, transparent);
+  background: var(--pomo-surface);
+  color: var(--pomo-ink);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.16s ease, transform 0.12s ease;
+}
+
+.icon-btn:hover {
+  background: var(--pomo-surface-hover);
+}
+
+.icon-btn:active {
+  transform: scale(0.95);
+}
+
+.primary-btn {
+  appearance: none;
+  border: 0;
+  background: var(--pomo-accent);
+  color: var(--pomo-btn-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  height: 36px;
+  min-width: 126px;
+  padding: 0 20px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--pomo-accent) 36%, transparent);
+  transition: filter 0.16s ease, transform 0.12s ease, background 0.25s ease;
+}
+
+.primary-btn:hover {
+  filter: brightness(1.07);
+}
+
+.primary-btn:active {
+  transform: scale(0.97);
+}
+
+/* --- Vista Editor de Tiempos (Trabajo + Descanso + Largo) ------------ */
+
+.editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.editor-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.done-btn {
+  appearance: none;
+  border: 0;
+  background: var(--pomo-accent);
+  color: var(--pomo-btn-ink);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.editor-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.editor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--pomo-surface);
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.editor-label {
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot-tag {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.dot-tag.work { background: var(--pomo-work); }
+.dot-tag.break { background: var(--pomo-break); }
+.dot-tag.long { background: var(--pomo-long); }
+
+.stepper-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.step-btn {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--pomo-ink) 14%, transparent);
+  background: var(--pomo-surface);
+  color: var(--pomo-ink);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+}
+
+.step-btn:hover {
+  background: var(--pomo-surface-hover);
+  border-color: var(--pomo-accent);
+}
+
+.num-input {
+  appearance: textfield;
+  -moz-appearance: textfield;
+  width: 38px;
+  height: 22px;
+  border: 1px solid color-mix(in srgb, var(--pomo-ink) 18%, transparent);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.16);
+  color: var(--pomo-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#widget[data-skin="analog"] .num-input,
+#widget[data-skin="anadigi"] .num-input {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.num-input:focus {
+  border-color: var(--pomo-accent);
+}
+
+.num-input::-webkit-inner-spin-button,
+.num-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.unit-txt {
+  font-size: 11px;
+  color: var(--pomo-muted);
+  margin: 0 2px;
+}
+
+.editor-presets {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.preset-chip {
+  flex: 1;
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--pomo-ink) 12%, transparent);
+  background: var(--pomo-surface);
+  color: var(--pomo-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.preset-chip:hover,
+.preset-chip.active {
+  color: var(--pomo-ink);
+  background: color-mix(in srgb, var(--pomo-accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--pomo-accent) 45%, transparent);
+}
+
+.editor-toggles {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.toggle-chip {
+  flex: 1;
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--pomo-ink) 12%, transparent);
+  background: var(--pomo-surface);
+  color: var(--pomo-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.toggle-chip.on {
+  color: var(--pomo-ink);
+  background: color-mix(in srgb, var(--pomo-accent) 20%, transparent);
+  border-color: color-mix(in srgb, var(--pomo-accent) 50%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pomo-card,
+  .pomo-fill,
+  .cycle-dot,
+  .primary-btn,
+  .icon-btn {
+    transition: none;
+    animation: none;
+  }
+}
