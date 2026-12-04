@@ -40,13 +40,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__
-          releaseName: "WidWatch v__VERSION__ · Modo Pomodoro"
+          releaseName: "WidWatch v__VERSION__ · Dot Matrix + Pomodoro"
           releaseBody: |
             ### Novedades en v__VERSION__
-            - **Modo Pomodoro integrado**: nueva pestaña `Reloj | Pomodoro` en el widget (y acceso desde el menú contextual y la bandeja del sistema).
-            - **Tiempos editables**: configura libremente los minutos de trabajo, descanso corto, descanso largo y número de ciclos, o usa preajustes rápidos (`25/5`, `50/10`, `45/15`, `15/3`) y ajustes al vuelo (`±1m` / `±5m`).
-            - **Estética sincronizada**: mantiene todos los temas de reloj originales y adapta el estilo visual del Pomodoro al tema activo.
-            - **Enfoque diario**: nota rápida de tarea actual, barra de progreso, contador diario de pomodoros y aviso sonoro opcional sin recursos externos.
+            - **Pantalla Dot-Matrix (punteada) en Reloj y Pomodoro**: horas y segundos en puntos LED blancos y minutos destacados en rojo intenso, tanto en el reloj «Matriz de puntos» (ahora tema por defecto) como en el contador del modo Pomodoro.
+            - **Modo Pomodoro integrado**: pestaña `Reloj | Pomodoro` en el widget, tiempos editables de trabajo, descanso corto y descanso largo, preajustes rápidos (`25/5`, `50/10`, `45/15`, `15/3`), ajustes al vuelo (`±1m` / `±5m`), tarea de enfoque y aviso sonoro opcional.
 
             ---
             Descarga el instalador para Windows (`.exe` o `.msi`) en los archivos adjuntos de abajo.

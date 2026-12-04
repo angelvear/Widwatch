@@ -1,21 +1,132 @@
 // Módulo Pomodoro de WidWatch.
 //
-// Gestiona las fases de trabajo, descanso corto y descanso largo, permite editar
-// cualquier duración al vuelo, guarda objetivos diarios y emite aviso sonoro
-// sintetizado (Web Audio API, sin archivos externos).
+// Gestiona las fases de trabajo, descanso corto y descanso largo, renderiza la
+// cuenta atrás con matriz de puntos LED 5×7 (horas y segundos en blanco,
+// minutos en rojo), permite editar cualquier duración al vuelo y emite aviso
+// sonoro sintetizado (Web Audio API, sin archivos externos).
 
-export const POMODORO_SIZE = { width: 360, height: 264 };
+export const POMODORO_SIZE = { width: 384, height: 268 };
 
+const NS = 'http://www.w3.org/2000/svg';
 const STORAGE_STATS_KEY = 'widwatch:pomoStats';
 const STORAGE_TASK_KEY = 'widwatch:pomoTask';
 
+/** Fuente LED 5×7 idéntica a la del reloj Matriz de puntos. */
+const FONT = {
+  0: ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+  1: ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+  2: ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+  3: ['11111', '00010', '00100', '00010', '00001', '10001', '01110'],
+  4: ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+  5: ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+  6: ['00110', '01000', '10000', '11110', '10001', '10001', '01110'],
+  7: ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+  8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+  9: ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+  ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
+  ':': ['0', '0', '1', '0', '1', '0', '0'],
+};
+
+const ROWS = 7;
+const PITCH = 9;
+const RADIUS = 3.25;
+const PAD_X = 8;
+const PAD_Y = 7;
+
 const pad = (n) => String(n).padStart(2, '0');
+
+class PomoDotChar {
+  constructor(svg, col, width, role) {
+    this.dots = [];
+    const cls = `pdot pdot-${role}`;
+    for (let r = 0; r < ROWS; r++) {
+      const row = [];
+      for (let c = 0; c < width; c++) {
+        const dot = document.createElementNS(NS, 'circle');
+        dot.setAttribute('cx', PAD_X + (col + c) * PITCH + PITCH / 2);
+        dot.setAttribute('cy', PAD_Y + r * PITCH + PITCH / 2);
+        dot.setAttribute('r', RADIUS);
+        dot.setAttribute('class', cls);
+        svg.append(dot);
+        row.push(dot);
+      }
+      this.dots.push(row);
+    }
+    this.value = null;
+  }
+
+  set(char) {
+    if (char === this.value) return;
+    this.value = char;
+    const glyph = FONT[char] ?? FONT[' '];
+    this.dots.forEach((row, r) =>
+      row.forEach((dot, c) => dot.classList.toggle('on', glyph[r][c] === '1')),
+    );
+  }
+}
+
+/** Pantalla de matriz de puntos para la cuenta atrás (HH blanco, MM rojo, SS blanco). */
+class PomoDotDisplay {
+  constructor(container) {
+    this.container = container;
+    this.hasHours = null;
+    this.digits = [];
+    this.colons = [];
+  }
+
+  build(hasHours) {
+    this.hasHours = hasHours;
+    const layout = hasHours ? 'hh:mm:ss' : 'mm:ss';
+    const roleMap = { h: 'hour', m: 'minute', s: 'second' };
+
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', `pomo-matrix ${hasHours ? 'with-hours' : 'no-hours'}`);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+
+    this.digits = [];
+    this.colons = [];
+    let col = 0;
+
+    for (const [i, token] of [...layout].entries()) {
+      if (i > 0) col += 1;
+      if (token === ':') {
+        const colon = new PomoDotChar(svg, col, 1, 'colon');
+        colon.set(':');
+        this.colons.push(colon);
+        col += 1;
+      } else {
+        this.digits.push(new PomoDotChar(svg, col, 5, roleMap[token]));
+        col += 5;
+      }
+    }
+
+    const w = col * PITCH + PAD_X * 2;
+    const h = ROWS * PITCH + PAD_Y * 2;
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    this.container.replaceChildren(svg);
+  }
+
+  render(ms, blinkColon = false) {
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const showHours = hrs > 0;
+
+    if (showHours !== this.hasHours) this.build(showHours);
+
+    const text = showHours ? `${pad(hrs)}${pad(mins)}${pad(secs)}` : `${pad(mins)}${pad(secs)}`;
+    this.digits.forEach((d, i) => d.set(text[i]));
+    for (const c of this.colons) c.set(blinkColon ? ' ' : ':');
+  }
+}
 
 function formatMs(ms) {
   const totalSec = Math.max(0, Math.ceil(ms / 1000));
-  const mins = Math.floor(totalSec / 60);
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
   const secs = totalSec % 60;
-  return `${pad(mins)}:${pad(secs)}`;
+  return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
 }
 
 function todayKey() {
@@ -78,6 +189,7 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
   let cycleInRound = 0; // pomodoros completados en la ronda actual
   let completedToday = loadTodayCount();
   let tickTimer = 0;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const phaseDurationMs = (p = phase, s = getSettings()) => {
     const mins =
@@ -120,9 +232,7 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
 
         <div class="pomo-center">
           <button type="button" class="nudge-btn" data-nudge="-1" title="Restar 1 min (Mayús: -5 min)">−1m</button>
-          <div class="pomo-time-wrap">
-            <div class="pomo-time" title="Doble clic para editar tiempos">25:00</div>
-          </div>
+          <div class="pomo-time-wrap" title="Doble clic para editar tiempos"></div>
           <button type="button" class="nudge-btn" data-nudge="1" title="Sumar 1 min (Mayús: +5 min)">+1m</button>
         </div>
 
@@ -218,7 +328,7 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
     doneBtn: root.querySelector('.done-btn'),
     cfgSummary: root.querySelector('.cfg-summary'),
     taskInput: root.querySelector('.pomo-task'),
-    timeDisplay: root.querySelector('.pomo-time'),
+    timeWrap: root.querySelector('.pomo-time-wrap'),
     fill: root.querySelector('.pomo-fill'),
     dots: root.querySelector('.pomo-dots'),
     stats: root.querySelector('.pomo-stats'),
@@ -233,6 +343,8 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
     presetChips: [...root.querySelectorAll('.preset-chip')],
     toggleChips: [...root.querySelectorAll('.toggle-chip')],
   };
+
+  const dotDisplay = new PomoDotDisplay(el.timeWrap);
 
   // Cargar tarea guardada
   try {
@@ -268,7 +380,10 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
 
     el.phaseBtns.forEach((b) => b.classList.toggle('active', b.dataset.phase === phase));
     el.cfgSummary.textContent = `${s.pomoWorkMins}/${s.pomoBreakMins}m`;
-    el.timeDisplay.textContent = formatMs(remainingMs);
+
+    const sec = Math.max(0, Math.ceil(remainingMs / 1000));
+    const blink = running && !reducedMotion && sec % 2 === 1;
+    dotDisplay.render(remainingMs, blink);
 
     const progress = totalMs > 0 ? Math.min(100, Math.max(0, ((totalMs - remainingMs) / totalMs) * 100)) : 0;
     el.fill.style.width = `${progress.toFixed(1)}%`;
@@ -449,7 +564,7 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
 
   el.editBtn.addEventListener('click', () => setEditorOpen(true));
   el.doneBtn.addEventListener('click', () => setEditorOpen(false));
-  el.timeDisplay.addEventListener('dblclick', () => setEditorOpen(true));
+  el.timeWrap.addEventListener('dblclick', () => setEditorOpen(true));
 
   el.toggleBtn.addEventListener('click', () => (running ? pause() : start()));
   el.resetBtn.addEventListener('click', reset);

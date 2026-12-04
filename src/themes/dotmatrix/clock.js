@@ -1,4 +1,5 @@
-// Tema "Matriz de puntos": cada dígito es una rejilla de 5×7 puntos LED.
+// Tema "Matriz de puntos": cada dígito es una rejilla de 5×7 puntos LED,
+// con horas y segundos en blanco y los minutos destacados en rojo.
 // Para añadir caracteres nuevos (letras, símbolos) basta con ampliar FONT.
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -29,8 +30,9 @@ const pad = (n) => String(n).padStart(2, '0');
 
 /** Un carácter de la matriz: guarda sus puntos para encenderlos/apagarlos. */
 class DotChar {
-  constructor(svg, col, width) {
+  constructor(svg, col, width, role = '') {
     this.dots = [];
+    const cls = role ? `dot dot-${role}` : 'dot';
     for (let r = 0; r < ROWS; r++) {
       const row = [];
       for (let c = 0; c < width; c++) {
@@ -38,7 +40,7 @@ class DotChar {
         dot.setAttribute('cx', PAD_X + (col + c) * PITCH + PITCH / 2);
         dot.setAttribute('cy', PAD_Y + r * PITCH + PITCH / 2);
         dot.setAttribute('r', RADIUS);
-        dot.setAttribute('class', 'dot');
+        dot.setAttribute('class', cls);
         svg.append(dot);
         row.push(dot);
       }
@@ -63,10 +65,11 @@ export default {
     this.build(ctx.settings.showSeconds);
   },
 
-  /** Crea la rejilla. Se rehace solo si cambia "Mostrar segundos". */
+  /** Crea la rejilla: horas (h) y segundos (s) en blanco, minutos (m) en rojo. */
   build(showSeconds) {
     this.showSeconds = showSeconds;
-    const layout = showSeconds ? 'dd:dd:dd' : 'dd:dd';
+    const layout = showSeconds ? 'hh:mm:ss' : 'hh:mm';
+    const roleMap = { h: 'hour', m: 'minute', s: 'second' };
 
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'matrix');
@@ -81,14 +84,14 @@ export default {
     let col = 0;
     for (const [i, token] of [...layout].entries()) {
       if (i > 0) col += 1; // una columna de separación entre caracteres
-      if (token === 'd') {
-        this.digits.push(new DotChar(svg, col, 5));
-        col += 5;
-      } else {
-        const colon = new DotChar(svg, col, 1);
+      if (token === ':') {
+        const colon = new DotChar(svg, col, 1, 'colon');
         colon.set(':');
         this.colons.push(colon);
         col += 1;
+      } else {
+        this.digits.push(new DotChar(svg, col, 5, roleMap[token]));
+        col += 5;
       }
     }
 

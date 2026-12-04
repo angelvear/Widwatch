@@ -106,7 +106,17 @@ body {
   display: none;
 }
 
-/* Adaptación sutil de la pestaña para temas claros */
+/* Adaptación sutil de la pestaña según el tema */
+#widget[data-skin="dotmatrix"] .tabs-pill {
+  background: rgba(8, 8, 12, 0.88);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
+#widget[data-skin="dotmatrix"] .mode-tab.active {
+  background: rgba(255, 49, 49, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(255, 49, 49, 0.48);
+}
+
 #widget[data-skin="analog"] .tabs-pill,
 #widget[data-skin="anadigi"] .tabs-pill {
   background: rgba(29, 32, 51, 0.86);

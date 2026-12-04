@@ -1,6 +1,6 @@
 [package]
 name = "widwatch"
-version = "0.2.0"
+version = "0.3.0"
 description = "Reloj de escritorio para Windows, de código abierto y con temas creados por la comunidad"
 authors = ["Ángel Velasco Arjona"]
 license = "MIT"

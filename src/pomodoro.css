@@ -1,31 +1,29 @@
-/* Vista Pomodoro de WidWatch: mantiene la estética de cada tema de reloj. */
+/* Vista Pomodoro de WidWatch con pantalla LED de matriz de puntos (dot matrix):
+   horas y segundos en blanco, minutos en rojo. */
 
 #pomodoro-stage {
-  width: 360px;
-  height: 264px;
+  width: 384px;
+  height: 268px;
   box-sizing: border-box;
   padding: 4px 8px 8px;
 }
 
 .pomo-card {
-  /* Variables por defecto (tema Digital minimal) */
-  --pomo-bg: linear-gradient(160deg, rgba(30, 33, 52, 0.90), rgba(14, 16, 28, 0.92));
-  --pomo-border: rgba(255, 255, 255, 0.10);
-  --pomo-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
-  --pomo-ink: #f2f4fb;
-  --pomo-muted: rgba(242, 244, 251, 0.58);
+  /* Variables por defecto (estética Matriz de puntos) */
+  --pomo-bg: rgba(6, 6, 9, 0.90);
+  --pomo-border: rgba(255, 255, 255, 0.08);
+  --pomo-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+  --pomo-ink: #f4f6fb;
+  --pomo-muted: rgba(244, 246, 251, 0.56);
   --pomo-surface: rgba(255, 255, 255, 0.06);
   --pomo-surface-hover: rgba(255, 255, 255, 0.12);
-  --pomo-work: #8fa6ff;
-  --pomo-break: #5eead4;
-  --pomo-long: #c084fc;
+  --pomo-work: #ff3131;
+  --pomo-break: #22c55e;
+  --pomo-long: #38bdf8;
   --pomo-accent: var(--pomo-work);
-  --pomo-btn-ink: #0e1120;
+  --pomo-btn-ink: #ffffff;
   --pomo-font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --pomo-font-time: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --pomo-radius: 22px;
-  --pomo-time-weight: 300;
-  --pomo-time-shadow: 0 0 18px color-mix(in srgb, var(--pomo-accent) 38%, transparent);
+  --pomo-radius: 18px;
 
   position: relative;
   box-sizing: border-box;
@@ -52,7 +50,13 @@
 
 /* --- Pieles según el tema de reloj seleccionado ---------------------- */
 
-/* Analógico clásico: esfera crema cálida con tinta azul marino y coral */
+#widget[data-skin="digital"] .pomo-card {
+  --pomo-bg: linear-gradient(160deg, rgba(30, 33, 52, 0.90), rgba(14, 16, 28, 0.92));
+  --pomo-border: rgba(255, 255, 255, 0.10);
+  --pomo-radius: 22px;
+}
+
+/* Analógico clásico: esfera crema cálida con ventana LED oscura */
 #widget[data-skin="analog"] .pomo-card {
   --pomo-bg: linear-gradient(165deg, #f7f4ec, #ebe5d6);
   --pomo-border: #1d2033;
@@ -60,49 +64,30 @@
   --pomo-muted: rgba(29, 32, 51, 0.62);
   --pomo-surface: rgba(29, 32, 51, 0.07);
   --pomo-surface-hover: rgba(29, 32, 51, 0.14);
-  --pomo-work: #ff6b4a;
-  --pomo-break: #1f9d8b;
-  --pomo-long: #4f5bd5;
+  --pomo-work: #ff3131;
+  --pomo-break: #16a34a;
+  --pomo-long: #2563eb;
   --pomo-btn-ink: #ffffff;
-  --pomo-time-weight: 600;
-  --pomo-time-shadow: none;
   border-width: 3px;
 }
 
-/* Flip clock: carcasa industrial oscura y tipografía condensada */
+/* Flip clock: carcasa industrial oscura */
 #widget[data-skin="flip"] .pomo-card {
   --pomo-bg: linear-gradient(180deg, rgba(35, 37, 46, 0.96) 0%, rgba(22, 24, 31, 0.96) 100%);
   --pomo-border: rgba(255, 255, 255, 0.08);
   --pomo-ink: #f4f1ea;
   --pomo-muted: rgba(244, 241, 234, 0.56);
-  --pomo-work: #f59e0b;
-  --pomo-break: #34d399;
-  --pomo-long: #60a5fa;
-  --pomo-btn-ink: #14151b;
-  --pomo-font-time: "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif;
-  --pomo-radius: 18px;
-  --pomo-time-weight: 600;
-  --pomo-time-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
 }
 
-/* Matriz de puntos: panel LED de estación con brillo intenso */
+/* Matriz de puntos: panel LED oscuro puro */
 #widget[data-skin="dotmatrix"] .pomo-card {
-  --pomo-bg: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px) 0 0 / 8px 8px,
-             rgba(6, 6, 9, 0.93);
-  --pomo-border: rgba(255, 255, 255, 0.12);
+  --pomo-bg: rgba(6, 6, 9, 0.90);
+  --pomo-border: rgba(255, 255, 255, 0.07);
   --pomo-ink: #ffffff;
   --pomo-muted: rgba(255, 255, 255, 0.56);
-  --pomo-work: #ffffff;
-  --pomo-break: #4ade80;
-  --pomo-long: #38bdf8;
-  --pomo-btn-ink: #090a0f;
-  --pomo-font-time: Consolas, "Cascadia Mono", "Courier New", monospace;
-  --pomo-radius: 18px;
-  --pomo-time-weight: 700;
-  --pomo-time-shadow: 0 0 10px color-mix(in srgb, var(--pomo-accent) 65%, transparent);
 }
 
-/* Ana-Digi retro: bisel champán + estética LCD de los 80 */
+/* Ana-Digi retro: bisel champán con ventana LED oscura */
 #widget[data-skin="anadigi"] .pomo-card {
   --pomo-bg: linear-gradient(160deg, #dfd4b6, #c9bc98);
   --pomo-border: rgba(60, 50, 30, 0.45);
@@ -110,28 +95,17 @@
   --pomo-muted: rgba(43, 39, 29, 0.65);
   --pomo-surface: rgba(43, 47, 34, 0.10);
   --pomo-surface-hover: rgba(43, 47, 34, 0.18);
-  --pomo-work: #b83728;
-  --pomo-break: #1f6f58;
-  --pomo-long: #335c81;
-  --pomo-btn-ink: #f6eedb;
-  --pomo-font-time: Consolas, "Courier New", monospace;
+  --pomo-work: #d92626;
+  --pomo-break: #15803d;
+  --pomo-long: #1d4ed8;
+  --pomo-btn-ink: #ffffff;
   --pomo-radius: 24px;
-  --pomo-time-weight: 700;
-  --pomo-time-shadow: none;
 }
 
-/* En palabras: estilo editorial cálido con serif y dorado */
+/* En palabras: estilo editorial oscuro */
 #widget[data-skin="text"] .pomo-card {
-  --pomo-bg: linear-gradient(160deg, rgba(28, 24, 22, 0.90), rgba(15, 13, 12, 0.92));
-  --pomo-border: rgba(255, 210, 122, 0.18);
-  --pomo-ink: #ffffff;
-  --pomo-muted: rgba(255, 255, 255, 0.62);
-  --pomo-work: #ffd27a;
-  --pomo-break: #86efac;
-  --pomo-long: #a5b4fc;
-  --pomo-btn-ink: #1c160c;
-  --pomo-font-time: Georgia, "Times New Roman", serif;
-  --pomo-time-weight: 700;
+  --pomo-bg: linear-gradient(160deg, rgba(24, 21, 20, 0.91), rgba(12, 11, 10, 0.93));
+  --pomo-border: rgba(255, 210, 122, 0.16);
 }
 
 /* Destello al terminar una fase */
@@ -260,39 +234,68 @@
   -webkit-user-select: text;
 }
 
-/* --- Cuenta atrás principal + ajuste rápido ±1m ---------------------- */
+/* --- Pantalla Dot-Matrix principal + ajuste rápido ±1m --------------- */
 
 .pomo-center {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pomo-time-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 10px;
-}
-
-#widget[data-skin="anadigi"] .pomo-time-wrap {
-  background: #bfc4a8;
-  color: #2b2f22;
-  padding: 4px 14px;
-  border-radius: 8px;
-  border: 1.5px solid #6e6a5c;
-  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.18);
-  transition: background 0.25s ease, box-shadow 0.25s ease;
-}
-
-#widget[data-skin="anadigi"] .pomo-card:hover .pomo-time-wrap {
-  background: #98ebd8;
-  box-shadow: 0 0 12px rgba(111, 230, 210, 0.55), inset 0 1px 3px rgba(0, 0, 0, 0.14);
-}
-
-.pomo-time {
-  font-family: var(--pomo-font-time);
-  font-size: 54px;
-  font-weight: var(--pomo-time-weight);
-  line-height: 1;
-  letter-spacing: -1px;
-  font-variant-numeric: tabular-nums;
-  text-shadow: var(--pomo-time-shadow);
   cursor: pointer;
+  padding: 3px 6px;
+  border-radius: 12px;
+}
+
+/* En temas claros añadimos visor oscuro para que brillen los LED blancos y rojos */
+#widget[data-skin="analog"] .pomo-time-wrap,
+#widget[data-skin="anadigi"] .pomo-time-wrap {
+  background: rgba(8, 9, 13, 0.92);
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.pomo-matrix {
+  display: block;
+  overflow: visible;
+}
+
+.pomo-matrix.no-hours {
+  height: 58px;
+  max-width: 215px;
+}
+
+.pomo-matrix.with-hours {
+  height: 48px;
+  max-width: 256px;
+}
+
+/* Puntos LED apagados */
+.pomo-matrix .pdot {
+  fill: rgba(255, 255, 255, 0.07);
+  stroke: transparent;
+  stroke-width: 1.2;
+  transition: fill 0.2s ease, stroke 0.2s ease, filter 0.2s ease;
+}
+
+/* Horas, segundos y separadores encendidos: BLANCO */
+.pomo-matrix .pdot.on {
+  fill: #ffffff;
+  stroke: rgba(175, 175, 175, 0.75);
+  filter: drop-shadow(0 0 2.4px rgba(255, 255, 255, 0.75));
+}
+
+/* Minutos encendidos: ROJO */
+.pomo-matrix .pdot-minute.on {
+  fill: #ff3131;
+  stroke: rgba(255, 110, 110, 0.72);
+  filter: drop-shadow(0 0 3px rgba(255, 45, 45, 0.85));
 }
 
 .nudge-btn {
@@ -306,6 +309,7 @@
   padding: 4px 7px;
   border-radius: 8px;
   cursor: pointer;
+  flex-shrink: 0;
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
@@ -635,6 +639,7 @@
 @media (prefers-reduced-motion: reduce) {
   .pomo-card,
   .pomo-fill,
+  .pomo-matrix .pdot,
   .cycle-dot,
   .primary-btn,
   .icon-btn {

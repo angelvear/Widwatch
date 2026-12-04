@@ -49,7 +49,7 @@ const savedBrowser = loadBrowserSettings();
 /** Ajustes activos (en navegador usa URL > localStorage > valores por defecto). */
 let settings = {
   mode: params.get('mode') ?? savedBrowser.mode ?? 'clock',
-  theme: params.get('theme') ?? savedBrowser.theme ?? 'digital',
+  theme: params.get('theme') ?? savedBrowser.theme ?? 'dotmatrix',
   scale: Number(params.get('scale') ?? savedBrowser.scale ?? 1),
   locked: Boolean(savedBrowser.locked ?? false),
   hour24: params.has('hour24') ? params.get('hour24') !== '0' : (savedBrowser.hour24 ?? true),

@@ -1,6 +1,6 @@
 {
   "name": "Matriz de puntos",
-  "description": "Dígitos de puntos LED con halo de luz, como los paneles de las estaciones.",
+  "description": "Dígitos de puntos LED con horas y segundos en blanco y minutos en rojo.",
   "author": "Ángel Velasco Arjona",
   "version": "1.0.0",
   "license": "MIT",

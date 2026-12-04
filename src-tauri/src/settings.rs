@@ -50,7 +50,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             mode: AppMode::Clock,
-            theme: "digital".into(),
+            theme: "dotmatrix".into(),
             scale: 1.0,
             layer: Layer::Bottom,
             locked: false,
