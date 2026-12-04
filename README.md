@@ -2,7 +2,7 @@
 
 Reloj de escritorio para Windows, ligero, de código abierto y con **temas creados por la comunidad**.
 
-![Galería de temas](docs/galeria.png)
+![Galería de temas y Modo Pomodoro](docs/galeria.png)
 
 ## Qué hace
 
@@ -18,11 +18,11 @@ Reloj de escritorio para Windows, ligero, de código abierto y con **temas cread
 
 | Tema | Qué tiene de especial |
 |---|---|
+| **Matriz de puntos** *(por defecto)* | Dígitos de puntos LED 5×7 con horas y segundos en blanco y minutos en rojo. |
 | **Digital minimal** | Dos puntos que laten, fecha en español. El más fácil de copiar. |
 | **Analógico clásico** | SVG con segundero de barrido suave a 60 fps. |
 | **Flip clock** | Tarjetas que se voltean con animación 3D. |
 | **En palabras** | «Son las tres y cuarto de la tarde». |
-| **Matriz de puntos** | Dígitos de puntos LED 5×7 con halo de luz, como un panel de estación. |
 | **Ana-Digi retro** | Reloj de pulsera ochentero: agujas, segundero de cuarzo con rebote y LCD de 7 segmentos que se ilumina al pasar el ratón. |
 
 ## Instalar
