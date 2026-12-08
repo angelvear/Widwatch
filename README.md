@@ -1,78 +1,84 @@
+<p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
+
 # WidWatch ⏰
 
-Reloj de escritorio para Windows, ligero, de código abierto y con **temas creados por la comunidad**.
+Lightweight, open-source Windows desktop clock & Pomodoro widget with **Dot Matrix** and **community-made themes**.
 
-![Galería de temas y Modo Pomodoro](docs/galeria.png)
+![Theme Gallery and Pomodoro Mode](docs/galeria-en.png)
 
-## Qué hace
+## Features
 
-- Ventana **transparente y sin bordes** que puedes arrastrar a cualquier sitio (recuerda la posición).
-- Pestaña integrada para alternar entre **Reloj** y **Modo Pomodoro** (con tiempos de trabajo, descanso corto y descanso largo editables, preajustes rápidos, objetivo de enfoque, contador diario y aviso sonoro).
-- Tres modos: **normal**, **siempre encima** o **pegado al escritorio** (como un widget).
-- **Bloquear**: los clics atraviesan el reloj para que no estorbe.
-- Menú en la **bandeja del sistema** y con **clic derecho** sobre el reloj: tema, tamaño (50–200 %), formato 24 h, segundos, iniciar con Windows.
-- Respeta la opción de Windows **"Mostrar animaciones"**.
-- Pesa unos pocos MB gracias a [Tauri 2](https://tauri.app) (usa el WebView2 que ya trae Windows).
+- **Frameless, transparent window** you can drag anywhere on your desktop (remembers its position).
+- **Integrated `Clock | Pomodoro` tab**: switch modes in one click — edit focus, short break, long break, and cycle counts; use quick presets (`25/5`, `50/10`, `45/15`, `15/3`) or adjust live (`±1m` / `±5m`); add a focus task note, track daily Pomodoros, and play a synthesized chime when a phase ends.
+- **Dot Matrix LED aesthetic (default)**: 5×7 LED dots with crisp white hours & seconds and red minutes, shared across both Clock and Pomodoro modes.
+- **Three window layers**: **Normal**, **Always on top**, or **Pin to desktop** (behaves like a true desktop widget).
+- **Click-through lock**: clicks pass right through the widget so it never gets in your way.
+- **System tray & right-click menu**: switch themes, scale (`50–200 %`), 24-hour format, seconds, **Language (`English` / `Español`, auto-detected from your OS)**, and start with Windows.
+- Respects Windows **"Show animations"** preference.
+- Weighs only a few MB thanks to [Tauri 2](https://tauri.app) (uses Windows' built-in WebView2).
 
-### Temas incluidos
+### Included themes
 
-| Tema | Qué tiene de especial |
+| Theme | Highlights |
 |---|---|
-| **Matriz de puntos** *(por defecto)* | Dígitos de puntos LED 5×7 con horas y segundos en blanco y minutos en rojo. |
-| **Digital minimal** | Dos puntos que laten, fecha en español. El más fácil de copiar. |
-| **Analógico clásico** | SVG con segundero de barrido suave a 60 fps. |
-| **Flip clock** | Tarjetas que se voltean con animación 3D. |
-| **En palabras** | «Son las tres y cuarto de la tarde». |
-| **Ana-Digi retro** | Reloj de pulsera ochentero: agujas, segundero de cuarzo con rebote y LCD de 7 segmentos que se ilumina al pasar el ratón. |
+| **Dot Matrix** *(default)* | 5×7 LED dot digits with white hours & seconds and red minutes. |
+| **Minimal Digital** | Pulsing colon, localized date below. Great starting point to copy. |
+| **Classic Analog** | SVG dial with a smooth 60 fps sweeping second hand. |
+| **Flip Clock** | Split-flap cards with 3D flip animation. |
+| **Word Clock** | Tells time naturally in English or Spanish (*"It's a quarter past three"* / *«Son las tres y cuarto»*). |
+| **Retro Ana-Digi** | 1980s wristwatch: analog hands, ticking quartz second hand, and hover-lit 7-segment LCD. |
 
-## Instalar
+## Install
 
-Descarga el instalador `.exe` o `.msi` desde [Releases](../../releases).
+Download the `.exe` or `.msi` installer from [Releases](../../releases).
 
-## Desarrollar
+## Development
 
-Requisitos: [Node.js 20+](https://nodejs.org), [Rust](https://rustup.rs) y las [dependencias de Tauri para Windows](https://tauri.app/start/prerequisites/) (Microsoft C++ Build Tools y WebView2).
-
-```bash
-npm install
-npm run dev        # abre el reloj con recarga en caliente
-npm run build      # genera el instalador en src-tauri/target/release/bundle/
-```
-
-**¿Solo quieres diseñar un tema?** No necesitas Rust:
+Requirements: [Node.js 20+](https://nodejs.org), [Rust](https://rustup.rs), and the [Tauri prerequisites for Windows](https://tauri.app/start/prerequisites/) (Microsoft C++ Build Tools and WebView2).
 
 ```bash
 npm install
-npm run preview    # y abre http://localhost:5173/gallery.html
+npm run dev        # opens the widget with hot reload
+npm run build      # builds the installer in src-tauri/target/release/bundle/
 ```
 
-## Estructura
+**Just want to design a theme?** No Rust needed:
+
+```bash
+npm install
+npm run preview    # open http://localhost:5173/gallery.html
+```
+
+## Project structure
 
 ```
-src/                     ← todo lo visual (HTML/CSS/JS, sin bundler)
-  host.js                ← carga temas, reparte el "tick", arrastre y menú
-  gallery.html           ← vista previa de todos los temas
+src/                     ← all visuals (plain HTML/CSS/JS, no bundler)
+  host.js                ← loads themes, drives ticks, dragging & tabs
+  pomodoro.js            ← Pomodoro timer, dot-matrix display & time editor
+  i18n.js                ← English / Spanish translations & OS language detection
+  gallery.html           ← interactive preview of all themes & Pomodoro
   themes/
-    themes.json          ← lista de temas activos
-    digital/  analog/  flip/  text/
-    _plantilla/          ← punto de partida para un tema nuevo
-src-tauri/               ← núcleo en Rust
-  src/lib.rs             ← ventana, bandeja, menú, comandos
-  src/settings.rs        ← ajustes en %APPDATA%
+    themes.json          ← active themes list
+    dotmatrix/  digital/  analog/  flip/  text/  anadigi/
+    _plantilla/          ← starter template for new themes
+src-tauri/               ← Rust core
+  src/lib.rs             ← window, system tray, localized menu, commands
+  src/settings.rs        ← settings persisted in %APPDATA%
 ```
 
-## Contribuir
+## Contributing
 
-¡Los temas nuevos son la mejor forma de empezar! Lee [CONTRIBUTING.md](CONTRIBUTING.md): crear uno lleva unos 10 minutos.
+New themes are the easiest way to contribute! Read [CONTRIBUTING.md](CONTRIBUTING.md) — creating one takes ~10 minutes.
 
-### Hoja de ruta
+### Roadmap
 
-- [ ] Cargar temas desde una carpeta del usuario sin recompilar
-- [ ] Opciones propias por tema (colores, fuentes) definidas en el `manifest.json`
-- [ ] Varios relojes a la vez (p. ej. distintas zonas horarias)
-- [ ] Alarmas y temporizador
-- [ ] Traducciones de la interfaz
+- [x] Pomodoro timer & customizable intervals
+- [x] Interface & theme localization (`English` / `Español`)
+- [ ] Load user themes from a local folder without recompiling
+- [ ] Per-theme options (colors, fonts) defined in `manifest.json`
+- [ ] Multiple simultaneous clocks (e.g. different time zones)
+- [ ] Alarms and custom countdowns
 
-## Licencia
+## License
 
-[MIT](LICENSE) © Ángel Velasco Arjona y colaboradores.
+[MIT](LICENSE) © Ángel Velasco Arjona and contributors.

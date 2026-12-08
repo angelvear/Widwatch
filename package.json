@@ -1,8 +1,8 @@
 {
   "name": "widwatch",
   "private": true,
-  "version": "0.3.0",
-  "description": "Reloj de escritorio para Windows, de código abierto y con temas de la comunidad",
+  "version": "0.4.0",
+  "description": "Lightweight open-source Windows desktop clock & Pomodoro widget with Dot Matrix & community themes",
   "license": "MIT",
   "scripts": {
     "dev": "tauri dev",

@@ -4,6 +4,7 @@
 // de Pomodoro y reacciona a los cambios de ajustes que llegan desde el menú.
 // Funciona igual dentro de Tauri que en un navegador normal.
 
+import { detectLanguage, normalizeLanguage, t } from './i18n.js';
 import { createPomodoro, POMODORO_SIZE } from './pomodoro.js';
 
 const TAURI = window.__TAURI__ ?? null;
@@ -14,6 +15,7 @@ const TAB_BAR_HEIGHT = 34;
 const INTERACTIVE_SELECTOR = 'button, input, textarea, select, a, label, [data-no-drag]';
 
 const widget = document.getElementById('widget');
+const modeNav = document.getElementById('mode-tabs');
 const stage = document.getElementById('stage');
 const pomoStage = document.getElementById('pomodoro-stage');
 const themeCss = document.getElementById('theme-css');
@@ -45,9 +47,15 @@ function saveBrowserSettings(next) {
 }
 
 const savedBrowser = loadBrowserSettings();
+const systemLanguage = detectLanguage();
 
 /** Ajustes activos (en navegador usa URL > localStorage > valores por defecto). */
 let settings = {
+  language: params.has('lang')
+    ? normalizeLanguage(params.get('lang'))
+    : savedBrowser.language
+      ? normalizeLanguage(savedBrowser.language)
+      : systemLanguage,
   mode: params.get('mode') ?? savedBrowser.mode ?? 'clock',
   theme: params.get('theme') ?? savedBrowser.theme ?? 'dotmatrix',
   scale: Number(params.get('scale') ?? savedBrowser.scale ?? 1),
@@ -70,6 +78,7 @@ let pomodoro = null;
 let rafId = 0;
 let timerId = 0;
 let lastTooltip = 'WidWatch';
+let lastPomoState = null;
 
 async function loadManifests() {
   const ids = await fetch('themes/themes.json').then((r) => r.json());
@@ -131,14 +140,38 @@ function updateTooltip(text) {
   invoke('set_tray_tooltip', { text });
 }
 
+function refreshTooltip(pomoState = lastPomoState) {
+  if (!pomoState) return;
+  const lang = settings.language || systemLanguage;
+  if (pomoState.running) {
+    const key =
+      pomoState.phase === 'work'
+        ? 'trayPhaseWork'
+        : pomoState.phase === 'break'
+          ? 'trayPhaseBreak'
+          : 'trayPhaseLongBreak';
+    updateTooltip(`WidWatch · ${t(lang, key)} ${pomoState.formatted}`);
+  } else {
+    updateTooltip('WidWatch');
+  }
+}
+
 function syncChrome() {
   const isPomo = settings.mode === 'pomodoro';
+  const lang = normalizeLanguage(settings.language || systemLanguage);
+
+  document.documentElement.lang = lang;
   widget.dataset.mode = settings.mode;
   widget.dataset.skin = settings.theme;
   widget.classList.toggle('is-locked', Boolean(settings.locked));
+  modeNav.setAttribute('aria-label', t(lang, 'modeNavLabel'));
 
   modeTabBtns.forEach((btn) => {
+    const isClock = btn.dataset.mode === 'clock';
     btn.classList.toggle('active', btn.dataset.mode === settings.mode);
+    btn.title = t(lang, isClock ? 'tabClockTitle' : 'tabPomodoroTitle');
+    const lbl = btn.querySelector('.tab-label');
+    if (lbl) lbl.textContent = t(lang, isClock ? 'tabClock' : 'tabPomodoro');
   });
 
   stage.hidden = isPomo;
@@ -222,7 +255,11 @@ async function patchSettings(patch) {
 
 async function applySettings(next) {
   const prev = { ...settings };
-  settings = { ...settings, ...next };
+  settings = {
+    ...settings,
+    ...next,
+    language: next.language ? normalizeLanguage(next.language) : settings.language,
+  };
   saveBrowserSettings(settings);
   await handleSettingsTransition(prev);
 }
@@ -231,6 +268,7 @@ async function handleSettingsTransition(prev) {
   if (!current || prev.theme !== settings.theme) {
     await mountTheme(settings.theme);
     pomodoro?.settingsChanged();
+    refreshTooltip();
     return;
   }
 
@@ -256,6 +294,7 @@ async function handleSettingsTransition(prev) {
   }
 
   pomodoro?.settingsChanged();
+  refreshTooltip();
 }
 
 // Cambio de pestaña (Reloj <-> Pomodoro)
@@ -292,9 +331,19 @@ async function boot() {
   manifests = await loadManifests();
 
   if (TAURI) {
-    settings = { ...settings, ...(await invoke('get_settings')) };
+    const remote = await invoke('get_settings');
+    settings = {
+      ...settings,
+      ...remote,
+      language: remote?.language ? normalizeLanguage(remote.language) : systemLanguage,
+    };
     await invoke('register_themes', {
-      themes: [...manifests.values()].map((m) => ({ id: m.id, name: m.name })),
+      themes: [...manifests.values()].map((m) => ({
+        id: m.id,
+        name: m.name,
+        nameEn: m.nameEn ?? null,
+      })),
+      detectedLanguage: systemLanguage,
     });
     await TAURI.event.listen('settings-changed', (e) => applySettings(e.payload));
   }
@@ -305,18 +354,13 @@ async function boot() {
     onPatchSettings: (patch) => {
       patchSettings(patch);
     },
-    onStateChange: ({ running, phase, formatted, activeSession }) => {
-      widget.classList.toggle('pomo-running', running);
-      const showBadge = settings.mode === 'clock' && activeSession;
+    onStateChange: (state) => {
+      lastPomoState = state;
+      widget.classList.toggle('pomo-running', state.running);
+      const showBadge = settings.mode === 'clock' && state.activeSession;
       pomoBadge.hidden = !showBadge;
-      if (showBadge) pomoBadge.textContent = formatted;
-
-      if (running) {
-        const label = phase === 'work' ? 'Trabajo' : phase === 'break' ? 'Descanso' : 'Descanso largo';
-        updateTooltip(`WidWatch · ${label} ${formatted}`);
-      } else {
-        updateTooltip('WidWatch');
-      }
+      if (showBadge) pomoBadge.textContent = state.formatted;
+      refreshTooltip(state);
     },
   });
 

@@ -9,7 +9,7 @@ mod settings;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use settings::{AppMode, Layer, Settings};
+use settings::{AppMode, Language, Layer, Settings};
 use tauri::menu::{CheckMenuItem, Menu, MenuBuilder, MenuItem, PredefinedMenuItem, SubmenuBuilder};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, State, Wry};
@@ -22,9 +22,12 @@ const SCALES: [u32; 6] = [50, 75, 100, 125, 150, 200];
 
 /// Tema tal y como lo anuncia el frontend tras leer los `manifest.json`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ThemeInfo {
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub name_en: Option<String>,
 }
 
 #[derive(Default)]
@@ -36,6 +39,7 @@ struct AppState {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct SettingsPatch {
+    language: Option<Language>,
     mode: Option<AppMode>,
     theme: Option<String>,
     scale: Option<f64>,
@@ -61,6 +65,9 @@ fn get_settings(state: State<AppState>) -> Settings {
 fn update_settings(app: AppHandle, state: State<AppState>, patch: SettingsPatch) -> Settings {
     let updated = {
         let mut s = state.settings.lock().unwrap();
+        if let Some(lang) = patch.language {
+            s.language = Some(lang);
+        }
         if let Some(mode) = patch.mode {
             s.mode = mode;
         }
@@ -108,14 +115,29 @@ fn set_tray_tooltip(app: AppHandle, text: String) {
 /// El frontend descubre los temas (themes/themes.json + manifests) y se los
 /// pasa aquí para poder pintarlos en el menú.
 #[tauri::command]
-fn register_themes(app: AppHandle, state: State<AppState>, themes: Vec<ThemeInfo>) {
-    {
+fn register_themes(
+    app: AppHandle,
+    state: State<AppState>,
+    themes: Vec<ThemeInfo>,
+    detected_language: Option<Language>,
+) {
+    let mut should_save = false;
+    let updated = {
         let mut s = state.settings.lock().unwrap();
+        if s.language.is_none() {
+            s.language = Some(detected_language.unwrap_or(Language::En));
+            should_save = true;
+        }
         if !themes.iter().any(|t| t.id == s.theme) {
             if let Some(first) = themes.first() {
                 s.theme = first.id.clone();
+                should_save = true;
             }
         }
+        s.clone()
+    };
+    if should_save {
+        settings::save(&app, &updated);
     }
     *state.themes.lock().unwrap() = themes;
     refresh_menu(&app);
@@ -154,71 +176,87 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let s = state.settings.lock().unwrap().clone();
     let themes = state.themes.lock().unwrap().clone();
     let autostart = app.autolaunch().is_enabled().unwrap_or(false);
+    let lang = s.language.unwrap_or(Language::En);
+    let en = lang == Language::En;
+
+    let tr = |en_text: &'static str, es_text: &'static str| {
+        if en {
+            en_text
+        } else {
+            es_text
+        }
+    };
 
     let check = |id: &str, text: &str, on: bool| {
         CheckMenuItem::with_id(app, id, text, true, on, None::<&str>)
     };
 
-    let mut theme_menu = SubmenuBuilder::new(app, "Tema");
+    let mut theme_menu = SubmenuBuilder::new(app, tr("Theme", "Tema"));
     if themes.is_empty() {
         theme_menu = theme_menu.item(&MenuItem::with_id(
             app,
             "none",
-            "Cargando…",
+            tr("Loading…", "Cargando…"),
             false,
             None::<&str>,
         )?);
     }
     for t in &themes {
-        theme_menu = theme_menu.item(&check(
-            &format!("theme:{}", t.id),
-            &t.name,
-            t.id == s.theme,
-        )?);
+        let label = if en {
+            t.name_en.as_deref().unwrap_or(&t.name)
+        } else {
+            &t.name
+        };
+        theme_menu = theme_menu.item(&check(&format!("theme:{}", t.id), label, t.id == s.theme)?);
     }
 
-    let mut size_menu = SubmenuBuilder::new(app, "Tamaño");
+    let mut size_menu = SubmenuBuilder::new(app, tr("Size", "Tamaño"));
     for pct in SCALES {
         let on = ((s.scale * 100.0).round() as u32) == pct;
         size_menu = size_menu.item(&check(&format!("scale:{pct}"), &format!("{pct} %"), on)?);
     }
 
-    let layer_menu = SubmenuBuilder::new(app, "Posición")
+    let layer_menu = SubmenuBuilder::new(app, tr("Position", "Posición"))
         .item(&check("layer:normal", "Normal", s.layer == Layer::Normal)?)
         .item(&check(
             "layer:top",
-            "Siempre encima",
+            tr("Always on top", "Siempre encima"),
             s.layer == Layer::Top,
         )?)
         .item(&check(
             "layer:bottom",
-            "Pegado al escritorio",
+            tr("Pin to desktop", "Pegado al escritorio"),
             s.layer == Layer::Bottom,
         )?)
         .separator()
         .item(&check(
             "locked",
-            "Bloquear (los clics lo atraviesan)",
+            tr("Lock (click-through)", "Bloquear (los clics lo atraviesan)"),
             s.locked,
         )?)
         .item(&MenuItem::with_id(
             app,
             "center",
-            "Centrar en pantalla",
+            tr("Center on screen", "Centrar en pantalla"),
             true,
             None::<&str>,
         )?)
         .build()?;
 
+    let lang_menu = SubmenuBuilder::new(app, tr("Language", "Idioma"))
+        .item(&check("lang:en", "English", lang == Language::En)?)
+        .item(&check("lang:es", "Español", lang == Language::Es)?)
+        .build()?;
+
     MenuBuilder::new(app)
         .item(&check(
             "mode:clock",
-            "Modo Reloj",
+            tr("Clock mode", "Modo Reloj"),
             s.mode == AppMode::Clock,
         )?)
         .item(&check(
             "mode:pomodoro",
-            "Modo Pomodoro",
+            tr("Pomodoro mode", "Modo Pomodoro"),
             s.mode == AppMode::Pomodoro,
         )?)
         .separator()
@@ -226,16 +264,33 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&size_menu.build()?)
         .item(&layer_menu)
         .separator()
-        .item(&check("hour24", "Formato 24 h", s.hour24)?)
-        .item(&check("seconds", "Mostrar segundos", s.show_seconds)?)
-        .item(&check("pomo_sound", "Sonido del Pomodoro", s.pomo_sound)?)
+        .item(&check(
+            "hour24",
+            tr("24-hour format", "Formato 24 h"),
+            s.hour24,
+        )?)
+        .item(&check(
+            "seconds",
+            tr("Show seconds", "Mostrar segundos"),
+            s.show_seconds,
+        )?)
+        .item(&check(
+            "pomo_sound",
+            tr("Pomodoro sound", "Sonido del Pomodoro"),
+            s.pomo_sound,
+        )?)
         .separator()
-        .item(&check("autostart", "Iniciar con Windows", autostart)?)
+        .item(&lang_menu)
+        .item(&check(
+            "autostart",
+            tr("Start with Windows", "Iniciar con Windows"),
+            autostart,
+        )?)
         .item(&PredefinedMenuItem::separator(app)?)
         .item(&MenuItem::with_id(
             app,
             "quit",
-            "Salir",
+            tr("Quit", "Salir"),
             true,
             None::<&str>,
         )?)
@@ -282,6 +337,11 @@ fn on_menu(app: &AppHandle, id: &str) {
                 "pomodoro" => AppMode::Pomodoro,
                 _ => AppMode::Clock,
             };
+        } else if let Some(lang) = id.strip_prefix("lang:") {
+            s.language = Some(match lang {
+                "es" => Language::Es,
+                _ => Language::En,
+            });
         } else if let Some(theme) = id.strip_prefix("theme:") {
             s.theme = theme.to_string();
         } else if let Some(pct) = id

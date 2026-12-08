@@ -1,6 +1,8 @@
 {
   "name": "Matriz de puntos",
+  "nameEn": "Dot Matrix",
   "description": "Dígitos de puntos LED con horas y segundos en blanco y minutos en rojo.",
+  "descriptionEn": "5×7 LED dot digits with white hours & seconds and red minutes.",
   "author": "Ángel Velasco Arjona",
   "version": "1.0.0",
   "license": "MIT",

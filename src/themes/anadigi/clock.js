@@ -50,7 +50,8 @@ function indexPoint(deg, halfW, halfH) {
   return [dx, dy, t];
 }
 
-const DAYS = ['DO', 'LU', 'MA', 'MI', 'JU', 'VI', 'SA'];
+const DAYS_ES = ['DO', 'LU', 'MA', 'MI', 'JU', 'VI', 'SA'];
+const DAYS_EN = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
 export default {
   mount(root) {
@@ -145,7 +146,8 @@ export default {
     let hh = h;
     if (!settings.hour24) hh = h % 12 || 12;
     this.pm.textContent = !settings.hour24 && h >= 12 ? 'PM' : '';
-    this.day.textContent = DAYS[now.getDay()];
+    const days = settings.language === 'es' ? DAYS_ES : DAYS_EN;
+    this.day.textContent = days[now.getDay()];
 
     const d = [Math.floor(hh / 10), hh % 10, Math.floor(m / 10), m % 10, Math.floor(sec / 10), sec % 10];
     d.forEach((v, i) => this.digits[i].set(i === 0 && v === 0 && !settings.hour24 ? -1 : v));

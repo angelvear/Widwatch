@@ -8,6 +8,14 @@ use tauri::{AppHandle, Manager};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    En,
+    Es,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum AppMode {
     /// Reloj clásico con temas.
     #[default]
@@ -31,6 +39,7 @@ pub enum Layer {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
+    pub language: Option<Language>,
     pub mode: AppMode,
     pub theme: String,
     pub scale: f64,
@@ -49,6 +58,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            language: None,
             mode: AppMode::Clock,
             theme: "dotmatrix".into(),
             scale: 1.0,

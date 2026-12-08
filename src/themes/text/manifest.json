@@ -1,6 +1,8 @@
 {
   "name": "En palabras",
+  "nameEn": "Word Clock",
   "description": "La hora como la diría una persona: «son las tres y cuarto».",
+  "descriptionEn": "Tells time naturally in words: \"It's a quarter past three\".",
   "author": "Ángel Velasco Arjona",
   "version": "1.0.0",
   "license": "MIT",

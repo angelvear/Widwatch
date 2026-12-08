@@ -1,6 +1,8 @@
 {
   "name": "Flip clock",
+  "nameEn": "Flip Clock",
   "description": "Tarjetas que se voltean como en los relojes de los 70.",
+  "descriptionEn": "Split-flap cards inspired by 1970s flip clocks.",
   "author": "Ángel Velasco Arjona",
   "version": "1.0.0",
   "license": "MIT",

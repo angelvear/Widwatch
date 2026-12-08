@@ -40,13 +40,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__
-          releaseName: "WidWatch v__VERSION__ · Dot Matrix + Pomodoro"
+          releaseName: "WidWatch v__VERSION__ · Bilingual EN/ES + Dot Matrix & Pomodoro"
           releaseBody: |
-            ### Novedades en v__VERSION__
-            - **Pantalla Dot-Matrix (punteada) en Reloj y Pomodoro**: horas y segundos en puntos LED blancos y minutos destacados en rojo intenso, tanto en el reloj «Matriz de puntos» (ahora tema por defecto) como en el contador del modo Pomodoro.
-            - **Modo Pomodoro integrado**: pestaña `Reloj | Pomodoro` en el widget, tiempos editables de trabajo, descanso corto y descanso largo, preajustes rápidos (`25/5`, `50/10`, `45/15`, `15/3`), ajustes al vuelo (`±1m` / `±5m`), tarea de enfoque y aviso sonoro opcional.
+            ### What's new in v__VERSION__
+            - **Full English & Spanish support (`Language` / `Idioma`):** automatically detects your Windows language on first launch (English by default outside Spanish locales) and lets you switch anytime from the tray or right-click menu.
+            - **Localized clocks & Pomodoro:** Word Clock (*"It's a quarter past three"*), dates, weekday indicators, widget tabs, Pomodoro phases, presets, and editor controls are all available in both English and Spanish.
+            - **Dot Matrix LED aesthetic:** 5×7 LED dot digits with crisp white hours & seconds and red minutes across both Clock and Pomodoro modes.
 
             ---
-            Descarga el instalador para Windows (`.exe` o `.msi`) en los archivos adjuntos de abajo.
+            Download the Windows installer (`.exe` or `.msi`) from the assets below.
           releaseDraft: false
           prerelease: false

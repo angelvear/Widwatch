@@ -51,11 +51,12 @@ export default {
     this.second.setAttribute('transform', `rotate(${sec * 6})`);
     this.second.style.display = settings.showSeconds ? '' : 'none';
 
-    const day = now.getDate();
-    if (this.lastDay !== day) {
-      this.lastDay = day;
+    const locale = settings.language === 'es' ? 'es-ES' : 'en-US';
+    const dayKey = `${now.getDate()}|${locale}`;
+    if (this.lastDay !== dayKey) {
+      this.lastDay = dayKey;
       this.date.textContent = now
-        .toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })
+        .toLocaleDateString(locale, { weekday: 'short', day: 'numeric' })
         .toUpperCase();
     }
   },

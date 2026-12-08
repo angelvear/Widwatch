@@ -2,8 +2,10 @@
 //
 // Gestiona las fases de trabajo, descanso corto y descanso largo, renderiza la
 // cuenta atrás con matriz de puntos LED 5×7 (horas y segundos en blanco,
-// minutos en rojo), permite editar cualquier duración al vuelo y emite aviso
-// sonoro sintetizado (Web Audio API, sin archivos externos).
+// minutos en rojo), permite editar cualquier duración al vuelo, soporta
+// inglés y español y emite aviso sonoro sintetizado (Web Audio API).
+
+import { t } from './i18n.js';
 
 export const POMODORO_SIZE = { width: 384, height: 268 };
 
@@ -204,48 +206,42 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
   let totalMs = phaseDurationMs('work');
   let remainingMs = totalMs;
   let endAt = 0;
-  let statusBanner = '';
+  let bannerKey = ''; // '' | 'bannerWorkDone' | 'bannerLongDone' | 'bannerBreakDone'
 
   root.innerHTML = `
     <div class="pomo-card" data-phase="work">
       <!-- Vista principal del temporizador -->
       <div class="pomo-view pomo-timer-view">
         <div class="pomo-top">
-          <div class="pomo-phases" role="tablist" aria-label="Fase del Pomodoro">
-            <button type="button" class="phase-btn active" data-phase="work">Trabajo</button>
-            <button type="button" class="phase-btn" data-phase="break">Descanso</button>
-            <button type="button" class="phase-btn" data-phase="longBreak">Largo</button>
+          <div class="pomo-phases" role="tablist">
+            <button type="button" class="phase-btn active" data-phase="work"></button>
+            <button type="button" class="phase-btn" data-phase="break"></button>
+            <button type="button" class="phase-btn" data-phase="longBreak"></button>
           </div>
-          <button type="button" class="edit-times-btn" title="Editar tiempo de trabajo y descanso">
+          <button type="button" class="edit-times-btn">
             <span class="cfg-summary">25/5m</span>
             <span aria-hidden="true">✎</span>
           </button>
         </div>
 
-        <input
-          type="text"
-          class="pomo-task"
-          maxlength="48"
-          placeholder="¿En qué te enfocas hoy?"
-          aria-label="Tarea de enfoque actual"
-        />
+        <input type="text" class="pomo-task" maxlength="48" />
 
         <div class="pomo-center">
-          <button type="button" class="nudge-btn" data-nudge="-1" title="Restar 1 min (Mayús: -5 min)">−1m</button>
-          <div class="pomo-time-wrap" title="Doble clic para editar tiempos"></div>
-          <button type="button" class="nudge-btn" data-nudge="1" title="Sumar 1 min (Mayús: +5 min)">+1m</button>
+          <button type="button" class="nudge-btn" data-nudge="-1">−1m</button>
+          <div class="pomo-time-wrap"></div>
+          <button type="button" class="nudge-btn" data-nudge="1">+1m</button>
         </div>
 
         <div class="pomo-progress-block">
           <div class="pomo-track"><div class="pomo-fill"></div></div>
           <div class="pomo-meta">
-            <div class="pomo-dots" title="Progreso hacia el descanso largo"></div>
-            <button type="button" class="pomo-stats" title="Doble clic para reiniciar el contador de hoy"></button>
+            <div class="pomo-dots"></div>
+            <button type="button" class="pomo-stats"></button>
           </div>
         </div>
 
         <div class="pomo-actions">
-          <button type="button" class="icon-btn reset-btn" title="Reiniciar fase actual">
+          <button type="button" class="icon-btn reset-btn">
             <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
               <path d="M3.2 5.2A5.5 5.5 0 1 1 2.6 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
               <path d="M2.8 2.4v3.2H6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
@@ -253,9 +249,9 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
           </button>
           <button type="button" class="primary-btn toggle-btn">
             <span class="toggle-icon">▶</span>
-            <span class="toggle-label">Iniciar</span>
+            <span class="toggle-label"></span>
           </button>
-          <button type="button" class="icon-btn skip-btn" title="Saltar a la siguiente fase">
+          <button type="button" class="icon-btn skip-btn">
             <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
               <path d="M3.5 3.5l6 4.5-6 4.5V3.5z" fill="currentColor" />
               <path d="M12 3.8v8.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
@@ -267,53 +263,53 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
       <!-- Vista de edición de tiempos -->
       <div class="pomo-view pomo-editor-view" hidden>
         <div class="editor-head">
-          <span class="editor-title">Tiempos de Pomodoro</span>
-          <button type="button" class="done-btn">Listo ✓</button>
+          <span class="editor-title"></span>
+          <button type="button" class="done-btn"></button>
         </div>
 
         <div class="editor-rows">
           <div class="editor-row">
-            <span class="editor-label"><i class="dot-tag work"></i>Trabajo</span>
+            <span class="editor-label"><i class="dot-tag work"></i><span data-i18n="labelWork"></span></span>
             <div class="stepper-group">
               <button type="button" class="step-btn" data-field="pomoWorkMins" data-delta="-1">−</button>
               <input type="number" class="num-input" data-field="pomoWorkMins" min="1" max="240" />
-              <span class="unit-txt">min</span>
+              <span class="unit-txt" data-i18n="unitMin"></span>
               <button type="button" class="step-btn" data-field="pomoWorkMins" data-delta="1">+</button>
             </div>
           </div>
 
           <div class="editor-row">
-            <span class="editor-label"><i class="dot-tag break"></i>Descanso</span>
+            <span class="editor-label"><i class="dot-tag break"></i><span data-i18n="labelBreak"></span></span>
             <div class="stepper-group">
               <button type="button" class="step-btn" data-field="pomoBreakMins" data-delta="-1">−</button>
               <input type="number" class="num-input" data-field="pomoBreakMins" min="1" max="120" />
-              <span class="unit-txt">min</span>
+              <span class="unit-txt" data-i18n="unitMin"></span>
               <button type="button" class="step-btn" data-field="pomoBreakMins" data-delta="1">+</button>
             </div>
           </div>
 
           <div class="editor-row">
-            <span class="editor-label"><i class="dot-tag long"></i>Largo</span>
+            <span class="editor-label"><i class="dot-tag long"></i><span data-i18n="labelLong"></span></span>
             <div class="stepper-group">
               <button type="button" class="step-btn" data-field="pomoLongBreakMins" data-delta="-1">−</button>
               <input type="number" class="num-input" data-field="pomoLongBreakMins" min="1" max="180" />
-              <span class="unit-txt">m · c/</span>
-              <input type="number" class="num-input" data-field="pomoCyclesBeforeLong" min="1" max="12" style="width:30px" title="Pomodoros antes del descanso largo" />
+              <span class="unit-txt" data-i18n="unitLongEvery"></span>
+              <input type="number" class="num-input cycles-input" data-field="pomoCyclesBeforeLong" min="1" max="12" style="width:30px" />
               <button type="button" class="step-btn" data-field="pomoCyclesBeforeLong" data-delta="1">+</button>
             </div>
           </div>
         </div>
 
-        <div class="editor-presets" aria-label="Preajustes rápidos">
-          <button type="button" class="preset-chip" data-work="25" data-break="5" data-long="15" title="Clásico: 25m trabajo / 5m descanso">25 / 5</button>
-          <button type="button" class="preset-chip" data-work="50" data-break="10" data-long="20" title="Profundo: 50m trabajo / 10m descanso">50 / 10</button>
-          <button type="button" class="preset-chip" data-work="45" data-break="15" data-long="25" title="Bloque: 45m trabajo / 15m descanso">45 / 15</button>
-          <button type="button" class="preset-chip" data-work="15" data-break="3" data-long="10" title="Sprint: 15m trabajo / 3m descanso">15 / 3</button>
+        <div class="editor-presets">
+          <button type="button" class="preset-chip" data-work="25" data-break="5" data-long="15" data-preset-key="presetTitleClassic">25 / 5</button>
+          <button type="button" class="preset-chip" data-work="50" data-break="10" data-long="20" data-preset-key="presetTitleDeep">50 / 10</button>
+          <button type="button" class="preset-chip" data-work="45" data-break="15" data-long="25" data-preset-key="presetTitleBlock">45 / 15</button>
+          <button type="button" class="preset-chip" data-work="15" data-break="3" data-long="10" data-preset-key="presetTitleSprint">15 / 3</button>
         </div>
 
         <div class="editor-toggles">
-          <button type="button" class="toggle-chip" data-toggle="pomoSound">🔔 Sonido</button>
-          <button type="button" class="toggle-chip" data-toggle="pomoAutoStart">⚡ Auto-continuar</button>
+          <button type="button" class="toggle-chip" data-toggle="pomoSound" data-i18n="toggleSound"></button>
+          <button type="button" class="toggle-chip" data-toggle="pomoAutoStart" data-i18n="toggleAutoStart"></button>
         </div>
       </div>
     </div>
@@ -323,9 +319,11 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
     card: root.querySelector('.pomo-card'),
     timerView: root.querySelector('.pomo-timer-view'),
     editorView: root.querySelector('.pomo-editor-view'),
+    phasesList: root.querySelector('.pomo-phases'),
     phaseBtns: [...root.querySelectorAll('.phase-btn')],
     editBtn: root.querySelector('.edit-times-btn'),
     doneBtn: root.querySelector('.done-btn'),
+    editorTitle: root.querySelector('.editor-title'),
     cfgSummary: root.querySelector('.cfg-summary'),
     taskInput: root.querySelector('.pomo-task'),
     timeWrap: root.querySelector('.pomo-time-wrap'),
@@ -339,9 +337,12 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
     skipBtn: root.querySelector('.skip-btn'),
     nudgeBtns: [...root.querySelectorAll('.nudge-btn')],
     numInputs: [...root.querySelectorAll('.num-input')],
+    cyclesInput: root.querySelector('.cycles-input'),
     stepBtns: [...root.querySelectorAll('.step-btn')],
+    presetsWrap: root.querySelector('.editor-presets'),
     presetChips: [...root.querySelectorAll('.preset-chip')],
     toggleChips: [...root.querySelectorAll('.toggle-chip')],
+    i18nNodes: [...root.querySelectorAll('[data-i18n]')],
   };
 
   const dotDisplay = new PomoDotDisplay(el.timeWrap);
@@ -361,6 +362,40 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
     }
   });
 
+  function applyLocale(lang) {
+    el.phasesList.setAttribute('aria-label', t(lang, 'phaseListLabel'));
+    const phaseKeyMap = { work: 'phaseWork', break: 'phaseBreak', longBreak: 'phaseLongBreak' };
+    el.phaseBtns.forEach((b) => {
+      b.textContent = t(lang, phaseKeyMap[b.dataset.phase]);
+    });
+
+    el.editBtn.title = t(lang, 'editTimesTitle');
+    el.taskInput.placeholder = t(lang, 'taskPlaceholder');
+    el.taskInput.setAttribute('aria-label', t(lang, 'taskAriaLabel'));
+
+    el.nudgeBtns.forEach((b) => {
+      const isMinus = Number(b.dataset.nudge) < 0;
+      b.title = t(lang, isMinus ? 'nudgeMinusTitle' : 'nudgePlusTitle');
+    });
+    el.timeWrap.title = t(lang, 'timeDisplayTitle');
+    el.dots.title = t(lang, 'dotsTitle');
+    el.stats.title = t(lang, 'statsTitle');
+    el.resetBtn.title = t(lang, 'resetTitle');
+    el.skipBtn.title = t(lang, 'skipTitle');
+
+    el.editorTitle.textContent = t(lang, 'editorTitle');
+    el.doneBtn.textContent = t(lang, 'editorDone');
+    el.cyclesInput.title = t(lang, 'cyclesTitle');
+    el.presetsWrap.setAttribute('aria-label', t(lang, 'presetsLabel'));
+
+    el.presetChips.forEach((chip) => {
+      chip.title = t(lang, chip.dataset.presetKey);
+    });
+    el.i18nNodes.forEach((node) => {
+      node.textContent = t(lang, node.dataset.i18n);
+    });
+  }
+
   function notifyState() {
     onStateChange?.({
       running,
@@ -374,6 +409,9 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
 
   function render() {
     const s = getSettings();
+    const lang = s.language || 'en';
+    applyLocale(lang);
+
     el.card.dataset.phase = phase;
     el.timerView.hidden = editing;
     el.editorView.hidden = !editing;
@@ -405,10 +443,13 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
     });
 
     completedToday = loadTodayCount();
-    el.stats.textContent = statusBanner || `🍅 ${completedToday} hoy`;
+    el.stats.textContent = bannerKey ? t(lang, bannerKey) : t(lang, 'statsToday', { count: completedToday });
 
     el.toggleIcon.textContent = running ? '⏸' : '▶';
-    el.toggleLabel.textContent = running ? 'Pausar' : remainingMs < totalMs ? 'Reanudar' : 'Iniciar';
+    el.toggleLabel.textContent = t(
+      lang,
+      running ? 'actionPause' : remainingMs < totalMs ? 'actionResume' : 'actionStart',
+    );
 
     // Sincronizar campos del editor
     for (const input of el.numInputs) {
@@ -422,8 +463,8 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
         Number(chip.dataset.work) === s.pomoWorkMins && Number(chip.dataset.break) === s.pomoBreakMins,
       );
     }
-    for (const t of el.toggleChips) {
-      t.classList.toggle('on', Boolean(s[t.dataset.toggle]));
+    for (const chip of el.toggleChips) {
+      chip.classList.toggle('on', Boolean(s[chip.dataset.toggle]));
     }
 
     notifyState();
@@ -445,7 +486,7 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
     phase = nextPhase;
     totalMs = phaseDurationMs(nextPhase);
     remainingMs = totalMs;
-    statusBanner = banner;
+    bannerKey = banner;
     if (autoRun) start();
     else render();
   }
@@ -472,7 +513,7 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
       }
       switchPhase(isLong ? 'longBreak' : 'break', {
         autoRun: !fromSkip && Boolean(s.pomoAutoStart),
-        banner: fromSkip ? '' : isLong ? '¡Ronda completa! Descanso largo' : '¡Bien hecho! Toca descansar',
+        banner: fromSkip ? '' : isLong ? 'bannerLongDone' : 'bannerWorkDone',
       });
     } else {
       if (!fromSkip) {
@@ -481,7 +522,7 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
       }
       switchPhase('work', {
         autoRun: !fromSkip && Boolean(s.pomoAutoStart),
-        banner: fromSkip ? '' : '¡Descanso listo! A enfocarse',
+        banner: fromSkip ? '' : 'bannerBreakDone',
       });
     }
   }
@@ -505,7 +546,7 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
   function start() {
     if (running) return;
     if (remainingMs <= 0) remainingMs = phaseDurationMs(phase);
-    statusBanner = '';
+    bannerKey = '';
     running = true;
     endAt = Date.now() + remainingMs;
     stopInterval();
@@ -524,7 +565,7 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
   function reset() {
     stopInterval();
     running = false;
-    statusBanner = '';
+    bannerKey = '';
     totalMs = phaseDurationMs(phase);
     remainingMs = totalMs;
     render();
@@ -537,7 +578,7 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
     remainingMs = next;
     totalMs = Math.max(totalMs + diff, remainingMs);
     if (running) endAt += diff;
-    statusBanner = '';
+    bannerKey = '';
     render();
   }
 
@@ -580,7 +621,7 @@ export function createPomodoro({ root, getSettings, onPatchSettings, onStateChan
   el.stats.addEventListener('dblclick', () => {
     completedToday = 0;
     saveTodayCount(0);
-    statusBanner = '';
+    bannerKey = '';
     render();
   });
 

@@ -1,6 +1,8 @@
 {
   "name": "Digital minimal",
+  "nameEn": "Minimal Digital",
   "description": "Hora grande, fecha debajo y dos puntos que laten cada segundo.",
+  "descriptionEn": "Large time, date below, and pulsing colon every second.",
   "author": "Ángel Velasco Arjona",
   "version": "1.0.0",
   "license": "MIT",

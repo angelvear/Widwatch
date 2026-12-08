@@ -1,6 +1,8 @@
 {
   "name": "Ana-Digi retro",
+  "nameEn": "Retro Ana-Digi",
   "description": "Reloj de pulsera de los 80: agujas, segundero de cuarzo y pantalla LCD que se ilumina al pasar el ratón.",
+  "descriptionEn": "1980s wristwatch: analog hands, ticking quartz second hand, and a hover-lit LCD.",
   "author": "Ángel Velasco Arjona",
   "version": "1.0.0",
   "license": "MIT",

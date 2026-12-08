@@ -21,7 +21,18 @@ export default {
       colon: root.querySelector('.colon'),
       date: root.querySelector('.date'),
     };
-    this.dateFmt = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+    this.dateFmtCache = {};
+  },
+
+  getDateFormatter(locale) {
+    if (!this.dateFmtCache[locale]) {
+      this.dateFmtCache[locale] = new Intl.DateTimeFormat(locale, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      });
+    }
+    return this.dateFmtCache[locale];
   },
 
   update(now, { settings }) {
@@ -37,6 +48,7 @@ export default {
     mm.textContent = pad(now.getMinutes());
     ss.textContent = settings.showSeconds ? pad(now.getSeconds()) : '';
     colon.classList.toggle('dim', now.getSeconds() % 2 === 1);
-    date.textContent = this.dateFmt.format(now);
+    const locale = settings.language === 'es' ? 'es-ES' : 'en-US';
+    date.textContent = this.getDateFormatter(locale).format(now);
   },
 };

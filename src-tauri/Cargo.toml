@@ -1,7 +1,7 @@
 [package]
 name = "widwatch"
-version = "0.3.0"
-description = "Reloj de escritorio para Windows, de código abierto y con temas creados por la comunidad"
+version = "0.4.0"
+description = "Lightweight open-source Windows desktop clock & Pomodoro widget with Dot Matrix & community themes"
 authors = ["Ángel Velasco Arjona"]
 license = "MIT"
 edition = "2021"
