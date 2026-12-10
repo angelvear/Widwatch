@@ -101,6 +101,13 @@
     <div class="controls">
       <label><input type="checkbox" id="h24" checked /> <span id="lbl-h24"></span></label>
       <label><input type="checkbox" id="sec" checked /> <span id="lbl-sec"></span></label>
+      <label><input type="checkbox" id="wxOn" checked /> <span id="lbl-wx"></span></label>
+      <label>
+        <select id="wxUnit" style="background:rgba(12,16,30,.65);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:8px;padding:3px 8px;font:inherit;">
+          <option value="c">°C</option>
+          <option value="f">°F</option>
+        </select>
+      </label>
       <label><input type="checkbox" id="showTabs" checked /> <span id="lbl-tabs"></span></label>
     </div>
     <div class="grid" id="grid"></div>
@@ -124,6 +131,8 @@
     const langBtns = [...document.querySelectorAll('.lang-btn')];
     const h24 = document.getElementById('h24');
     const sec = document.getElementById('sec');
+    const wxOn = document.getElementById('wxOn');
+    const wxUnit = document.getElementById('wxUnit');
     const showTabs = document.getElementById('showTabs');
 
     const TAB_H = 34;
@@ -142,6 +151,7 @@
         tabPomodoro: '🍅 Pomodoro',
         h24: '24-hour',
         sec: 'Seconds',
+        wx: 'Weather',
         showTabs: 'Show widget tabs',
         pomoHint: 'Try Pomodoro mode styled after every clock theme (click <b>25/5m ✎</b> to edit work & break times):',
         pomoPrefix: 'Pomodoro ·',
@@ -153,6 +163,7 @@
         tabPomodoro: '🍅 Pomodoro',
         h24: '24 h',
         sec: 'Segundos',
+        wx: 'Clima',
         showTabs: 'Mostrar pestaña en cada widget',
         pomoHint: 'Prueba el modo Pomodoro con la estética de cada tema de reloj (haz clic en <b>25/5m ✎</b> para editar trabajo + descanso):',
         pomoPrefix: 'Pomodoro ·',
@@ -175,6 +186,7 @@
       document.getElementById('tab-pomodoro').textContent = c.tabPomodoro;
       document.getElementById('lbl-h24').textContent = c.h24;
       document.getElementById('lbl-sec').textContent = c.sec;
+      document.getElementById('lbl-wx').textContent = c.wx;
       document.getElementById('lbl-tabs').textContent = c.showTabs;
       document.getElementById('pomo-hint').innerHTML = c.pomoHint;
       langBtns.forEach((b) => b.classList.toggle('active', b.dataset.lang === lang));
@@ -182,11 +194,14 @@
 
     function renderClocks() {
       const tabsOn = showTabs.checked;
-      const q = `preview=1&lang=${lang}&hour24=${h24.checked ? 1 : 0}&seconds=${sec.checked ? 1 : 0}&notabs=${tabsOn ? 0 : 1}`;
+      const weatherOn = wxOn.checked;
+      const unit = wxUnit.value || 'c';
+      const q = `preview=1&lang=${lang}&hour24=${h24.checked ? 1 : 0}&seconds=${sec.checked ? 1 : 0}&weather=${weatherOn ? 1 : 0}&unit=${unit}&notabs=${tabsOn ? 0 : 1}`;
       grid.replaceChildren(
         ...manifests.map((m) => {
-          const w = Math.max(m.size.width, tabsOn ? 200 : 0);
-          const h = m.size.height + (tabsOn ? TAB_H : 0);
+          const baseSize = weatherOn && m.weatherSize ? m.weatherSize : m.size;
+          const w = Math.max(baseSize.width, tabsOn ? 200 : 0);
+          const h = baseSize.height + (tabsOn ? TAB_H : 0);
           const fig = document.createElement('figure');
           fig.innerHTML = `
             <iframe src="index.html?theme=${m.id}&${q}" width="${w}" height="${h}"
@@ -237,7 +252,7 @@
       });
     });
 
-    h24.onchange = sec.onchange = showTabs.onchange = renderClocks;
+    h24.onchange = sec.onchange = wxOn.onchange = wxUnit.onchange = showTabs.onchange = renderClocks;
     renderAll();
   </script>
 </body>

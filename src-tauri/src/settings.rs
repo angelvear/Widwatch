@@ -16,6 +16,14 @@ pub enum Language {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+pub enum TempUnit {
+    #[default]
+    C,
+    F,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum AppMode {
     /// Reloj clásico con temas.
     #[default]
@@ -47,6 +55,8 @@ pub struct Settings {
     pub locked: bool,
     pub hour24: bool,
     pub show_seconds: bool,
+    pub show_weather: bool,
+    pub temp_unit: TempUnit,
     pub pomo_work_mins: u32,
     pub pomo_break_mins: u32,
     pub pomo_long_break_mins: u32,
@@ -66,6 +76,8 @@ impl Default for Settings {
             locked: false,
             hour24: true,
             show_seconds: true,
+            show_weather: true,
+            temp_unit: TempUnit::C,
             pomo_work_mins: 25,
             pomo_break_mins: 5,
             pomo_long_break_mins: 15,

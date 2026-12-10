@@ -28,9 +28,24 @@
 
 .theme-analog .date {
   fill: #8a8577;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 1.5px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-anchor: middle;
+}
+
+.theme-analog .subdial-ring {
+  fill: #ebe5d6;
+  stroke: rgba(29, 32, 51, 0.22);
+  stroke-width: 1;
+}
+.theme-analog .subdial-icon {
+  color: #ff6b4a;
+}
+.theme-analog .subdial-temp {
+  fill: #1d2033;
+  font-size: 11px;
+  font-weight: 700;
   text-anchor: middle;
 }
 

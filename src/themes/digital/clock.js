@@ -1,4 +1,6 @@
-// Tema "Digital minimal": el ejemplo más sencillo, ideal para copiarlo como base.
+// Tema "Digital minimal": hora grande, fecha y clima integrado debajo.
+
+import { formatTemp, weatherColorClass, weatherIconSvg } from '../../weather.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -11,7 +13,14 @@ export default {
           <span class="ss"></span>
           <span class="ampm"></span>
         </div>
-        <div class="date"></div>
+        <div class="meta">
+          <span class="date"></span>
+          <span class="wx" hidden>
+            <span class="wx-sep">·</span>
+            <span class="wx-icon"></span>
+            <span class="wx-text"></span>
+          </span>
+        </div>
       </div>`;
     this.el = {
       hh: root.querySelector('.hh'),
@@ -20,23 +29,28 @@ export default {
       ampm: root.querySelector('.ampm'),
       colon: root.querySelector('.colon'),
       date: root.querySelector('.date'),
+      wx: root.querySelector('.wx'),
+      wxIcon: root.querySelector('.wx-icon'),
+      wxText: root.querySelector('.wx-text'),
     };
     this.dateFmtCache = {};
+    this.lastWxKey = null;
   },
 
-  getDateFormatter(locale) {
-    if (!this.dateFmtCache[locale]) {
-      this.dateFmtCache[locale] = new Intl.DateTimeFormat(locale, {
-        weekday: 'long',
+  getDateFormatter(locale, compact) {
+    const k = `${locale}|${compact ? 's' : 'l'}`;
+    if (!this.dateFmtCache[k]) {
+      this.dateFmtCache[k] = new Intl.DateTimeFormat(locale, {
+        weekday: compact ? 'short' : 'long',
         day: 'numeric',
-        month: 'long',
+        month: compact ? 'short' : 'long',
       });
     }
-    return this.dateFmtCache[locale];
+    return this.dateFmtCache[k];
   },
 
-  update(now, { settings }) {
-    const { hh, mm, ss, ampm, colon, date } = this.el;
+  update(now, { settings, weather }) {
+    const { hh, mm, ss, ampm, colon, date, wx, wxIcon, wxText } = this.el;
     let h = now.getHours();
     if (!settings.hour24) {
       ampm.textContent = h < 12 ? 'AM' : 'PM';
@@ -48,7 +62,22 @@ export default {
     mm.textContent = pad(now.getMinutes());
     ss.textContent = settings.showSeconds ? pad(now.getSeconds()) : '';
     colon.classList.toggle('dim', now.getSeconds() % 2 === 1);
+
     const locale = settings.language === 'es' ? 'es-ES' : 'en-US';
-    date.textContent = this.getDateFormatter(locale).format(now);
+    const showWx = Boolean(settings.showWeather && weather);
+    date.textContent = this.getDateFormatter(locale, showWx).format(now);
+
+    wx.hidden = !showWx;
+    if (showWx) {
+      const unit = settings.tempUnit || 'c';
+      const wxKey = `${weather.kind}|${weather.tempC}|${weather.city}|${unit}`;
+      if (wxKey !== this.lastWxKey) {
+        this.lastWxKey = wxKey;
+        const temp = formatTemp(weather.tempC, unit);
+        wxIcon.className = `wx-icon ${weatherColorClass(weather.kind)}`;
+        wxIcon.innerHTML = weatherIconSvg(weather.kind, 'class="wx-svg"');
+        wxText.textContent = `${temp.full} ${weather.city}`;
+      }
+    }
   },
 };

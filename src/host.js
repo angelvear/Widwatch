@@ -1,11 +1,12 @@
 // Anfitrión de temas y modo Pomodoro de WidWatch.
 //
-// Carga el tema elegido, reparte el "tick" al reloj, gestiona la pestaña
-// de Pomodoro y reacciona a los cambios de ajustes que llegan desde el menú.
+// Carga el tema elegido, reparte el "tick" al reloj, obtiene el clima local,
+// gestiona la pestaña de Pomodoro y reacciona a los cambios de ajustes del menú.
 // Funciona igual dentro de Tauri que en un navegador normal.
 
 import { detectLanguage, normalizeLanguage, t } from './i18n.js';
 import { createPomodoro, POMODORO_SIZE } from './pomodoro.js';
+import { createWeatherService } from './weather.js';
 
 const TAURI = window.__TAURI__ ?? null;
 const invoke = (cmd, args) => (TAURI ? TAURI.core.invoke(cmd, args) : Promise.resolve());
@@ -64,6 +65,10 @@ let settings = {
   showSeconds: params.has('seconds')
     ? params.get('seconds') !== '0'
     : (savedBrowser.showSeconds ?? true),
+  showWeather: params.has('weather')
+    ? params.get('weather') !== '0'
+    : (savedBrowser.showWeather ?? true),
+  tempUnit: params.get('unit') === 'f' ? 'f' : (savedBrowser.tempUnit ?? 'c'),
   pomoWorkMins: Number(params.get('work') ?? savedBrowser.pomoWorkMins ?? 25),
   pomoBreakMins: Number(params.get('break') ?? savedBrowser.pomoBreakMins ?? 5),
   pomoLongBreakMins: Number(savedBrowser.pomoLongBreakMins ?? 15),
@@ -75,6 +80,7 @@ let settings = {
 let manifests = new Map();
 let current = null; // { id, manifest, module, root, ctx }
 let pomodoro = null;
+let weatherService = null;
 let rafId = 0;
 let timerId = 0;
 let lastTooltip = 'WidWatch';
@@ -100,6 +106,7 @@ function makeContext(manifest) {
   return {
     settings: { ...settings },
     manifest,
+    weather: weatherService?.getCurrent() ?? null,
     /** Ruta a un recurso dentro de la carpeta del tema (imágenes, fuentes…). */
     asset: (path) => `themes/${manifest.id}/${path}`,
     /** true si el usuario pidió menos animaciones en Windows. */
@@ -178,6 +185,13 @@ function syncChrome() {
   pomoStage.hidden = !isPomo;
 }
 
+function clockSizeFor(manifest) {
+  if (settings.showWeather && manifest?.weatherSize) {
+    return manifest.weatherSize;
+  }
+  return manifest?.size ?? { width: 340, height: 140 };
+}
+
 function applySize() {
   const tabH = hideTabs ? 0 : TAB_BAR_HEIGHT;
   const scale = settings.scale || 1;
@@ -188,7 +202,7 @@ function applySize() {
     contentW = POMODORO_SIZE.width;
     contentH = POMODORO_SIZE.height;
   } else {
-    const size = current?.manifest?.size ?? { width: 340, height: 140 };
+    const size = clockSizeFor(current?.manifest);
     contentW = size.width;
     contentH = size.height;
     stage.style.width = `${contentW}px`;
@@ -273,10 +287,20 @@ async function handleSettingsTransition(prev) {
   }
 
   current.ctx.settings = { ...settings };
+  current.ctx.weather = weatherService?.getCurrent() ?? current.ctx.weather;
   syncChrome();
 
-  if (prev.mode !== settings.mode || prev.scale !== settings.scale) {
+  if (
+    prev.mode !== settings.mode ||
+    prev.scale !== settings.scale ||
+    prev.showWeather !== settings.showWeather
+  ) {
     await applySize();
+  }
+
+  if (prev.showWeather !== settings.showWeather) {
+    if (settings.showWeather) weatherService?.start();
+    else weatherService?.stop();
   }
 
   if (prev.mode !== settings.mode) {
@@ -346,7 +370,20 @@ async function boot() {
       detectedLanguage: systemLanguage,
     });
     await TAURI.event.listen('settings-changed', (e) => applySettings(e.payload));
+    await TAURI.event.listen('weather-refresh', () => weatherService?.refresh());
   }
+
+  weatherService = createWeatherService({
+    disabled: params.get('weather') === 'off',
+    onUpdate: (data) => {
+      if (!current) return;
+      current.ctx.weather = data;
+      if (settings.mode === 'clock') {
+        current.module.update?.(new Date(), current.ctx);
+      }
+    },
+  });
+  if (settings.showWeather) weatherService.start();
 
   pomodoro = createPomodoro({
     root: pomoStage,

@@ -9,7 +9,7 @@ mod settings;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use settings::{AppMode, Language, Layer, Settings};
+use settings::{AppMode, Language, Layer, Settings, TempUnit};
 use tauri::menu::{CheckMenuItem, Menu, MenuBuilder, MenuItem, PredefinedMenuItem, SubmenuBuilder};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, LogicalSize, Manager, State, Wry};
@@ -43,6 +43,8 @@ struct SettingsPatch {
     mode: Option<AppMode>,
     theme: Option<String>,
     scale: Option<f64>,
+    show_weather: Option<bool>,
+    temp_unit: Option<TempUnit>,
     pomo_work_mins: Option<u32>,
     pomo_break_mins: Option<u32>,
     pomo_long_break_mins: Option<u32>,
@@ -76,6 +78,12 @@ fn update_settings(app: AppHandle, state: State<AppState>, patch: SettingsPatch)
         }
         if let Some(scale) = patch.scale {
             s.scale = scale.clamp(0.5, 2.0);
+        }
+        if let Some(show_weather) = patch.show_weather {
+            s.show_weather = show_weather;
+        }
+        if let Some(temp_unit) = patch.temp_unit {
+            s.temp_unit = temp_unit;
         }
         if let Some(m) = patch.pomo_work_mins {
             s.pomo_work_mins = m.clamp(1, 240);
@@ -243,6 +251,33 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         )?)
         .build()?;
 
+    let weather_menu = SubmenuBuilder::new(app, tr("Weather", "Clima"))
+        .item(&check(
+            "weather:toggle",
+            tr("Show weather", "Mostrar clima"),
+            s.show_weather,
+        )?)
+        .separator()
+        .item(&check(
+            "temp:c",
+            "Celsius (°C)",
+            s.temp_unit == TempUnit::C,
+        )?)
+        .item(&check(
+            "temp:f",
+            "Fahrenheit (°F)",
+            s.temp_unit == TempUnit::F,
+        )?)
+        .separator()
+        .item(&MenuItem::with_id(
+            app,
+            "weather:refresh",
+            tr("Refresh now", "Actualizar ahora"),
+            true,
+            None::<&str>,
+        )?)
+        .build()?;
+
     let lang_menu = SubmenuBuilder::new(app, tr("Language", "Idioma"))
         .item(&check("lang:en", "English", lang == Language::En)?)
         .item(&check("lang:es", "Español", lang == Language::Es)?)
@@ -263,6 +298,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(&theme_menu.build()?)
         .item(&size_menu.build()?)
         .item(&layer_menu)
+        .item(&weather_menu)
         .separator()
         .item(&check(
             "hour24",
@@ -326,6 +362,10 @@ fn on_menu(app: &AppHandle, id: &str) {
             refresh_menu(app);
             return;
         }
+        "weather:refresh" => {
+            let _ = app.emit("weather-refresh", ());
+            return;
+        }
         _ => {}
     }
 
@@ -342,6 +382,11 @@ fn on_menu(app: &AppHandle, id: &str) {
                 "es" => Language::Es,
                 _ => Language::En,
             });
+        } else if let Some(unit) = id.strip_prefix("temp:") {
+            s.temp_unit = match unit {
+                "f" => TempUnit::F,
+                _ => TempUnit::C,
+            };
         } else if let Some(theme) = id.strip_prefix("theme:") {
             s.theme = theme.to_string();
         } else if let Some(pct) = id
@@ -360,6 +405,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                 "locked" => s.locked = !s.locked,
                 "hour24" => s.hour24 = !s.hour24,
                 "seconds" => s.show_seconds = !s.show_seconds,
+                "weather:toggle" => s.show_weather = !s.show_weather,
                 "pomo_sound" => s.pomo_sound = !s.pomo_sound,
                 _ => return,
             }

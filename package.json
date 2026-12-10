@@ -1,7 +1,7 @@
 {
   "name": "widwatch",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Lightweight open-source Windows desktop clock & Pomodoro widget with Dot Matrix & community themes",
   "license": "MIT",
   "scripts": {

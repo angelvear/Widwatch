@@ -1,9 +1,11 @@
-// Tema "Ana-Digi retro": esfera analógica + pantalla LCD de 7 segmentos.
+// Tema "Ana-Digi retro": esfera analógica + pantalla LCD de 7 segmentos con clima integrado.
 // Diseño original de WidWatch inspirado en los relojes analógico-digitales de los 80.
+
+import { formatTemp, weatherIconInner } from '../../weather.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const CX = 115; // centro de las agujas
-const CY = 118;
+const CY = 116;
 
 function el(tag, attrs = {}, parent) {
   const n = document.createElementNS(NS, tag);
@@ -13,11 +15,6 @@ function el(tag, attrs = {}, parent) {
 }
 
 // --- Dígito de 7 segmentos -------------------------------------------------
-//  aaa
-// f   b
-//  ggg
-// e   c
-//  ddd
 const SEGMENTS = {
   a: [1.6, 0, 6.8, 2], g: [1.6, 8, 6.8, 2], d: [1.6, 16, 6.8, 2],
   f: [0, 1.4, 2, 6.8], b: [8, 1.4, 2, 6.8],
@@ -55,7 +52,6 @@ const DAYS_EN = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
 export default {
   mount(root) {
-    // El viewBox recorta justo la esfera (la ventana no muestra nada más).
     const s = el('svg', { viewBox: '31 37 168 210', class: 'watch' }, root);
 
     const defs = el('defs', {}, s);
@@ -78,7 +74,7 @@ export default {
       const [dx, dy, t] = indexPoint(deg, 64, 70);
       const x1 = CX + dx * t;
       const y1 = CY + dy * t;
-      if (y1 > 168) continue;
+      if (y1 > 165) continue;
       const len = i % 3 === 0 ? 12 : 8;
       el('line', {
         x1, y1, x2: CX + dx * (t - len), y2: CY + dy * (t - len),
@@ -91,11 +87,15 @@ export default {
     const sub = el('text', { x: CX, y: 85, class: 'sub' }, s);
     sub.textContent = 'ANA · DIGI';
 
-    // Pantalla LCD
+    // Pantalla LCD (ampliable hacia arriba cuando el clima está activo)
     const lcd = el('g', { class: 'lcd' }, s);
-    el('rect', { x: 62, y: 184, width: 106, height: 34, rx: 4, class: 'lcd-frame' }, lcd);
-    el('rect', { x: 66, y: 188, width: 98, height: 26, rx: 2, class: 'lcd-glow', filter: 'url(#ad-glow)' }, lcd);
-    el('rect', { x: 66, y: 188, width: 98, height: 26, rx: 2, class: 'lcd-bg' }, lcd);
+    this.lcdFrame = el('rect', { x: 62, y: 173, width: 106, height: 45, rx: 4, class: 'lcd-frame' }, lcd);
+    this.lcdGlow = el('rect', { x: 66, y: 177, width: 98, height: 37, rx: 2, class: 'lcd-glow', filter: 'url(#ad-glow)' }, lcd);
+    this.lcdBg = el('rect', { x: 66, y: 177, width: 98, height: 37, rx: 2, class: 'lcd-bg' }, lcd);
+
+    this.wxBar = el('g', { class: 'lcd-wx' }, lcd);
+    this.wxIcon = el('svg', { x: 118, y: 178.5, width: 11, height: 11, viewBox: '0 0 24 24', class: 'lcd-wx-icon' }, this.wxBar);
+    this.wxTemp = el('text', { x: 160, y: 187, class: 'lcd-wx-temp' }, this.wxBar);
 
     this.day = el('text', { x: 71, y: 199, class: 'lcd-day' }, lcd);
     this.pm = el('text', { x: 71, y: 210, class: 'lcd-pm' }, lcd);
@@ -125,15 +125,15 @@ export default {
 
     el('circle', { cx: CX, cy: CY, r: 4.5, class: 'pin' }, s);
     el('circle', { cx: CX, cy: CY, r: 1.6, class: 'pin-dot' }, s);
+
+    this.lastWxKey = null;
   },
 
-  update(now, { settings, reducedMotion }) {
+  update(now, { settings, weather, reducedMotion }) {
     const h = now.getHours();
     const m = now.getMinutes();
     const sec = now.getSeconds();
 
-    // Agujas analógicas. El segundero salta como un cuarzo de verdad; usamos un
-    // ángulo que siempre crece para que la transición no gire hacia atrás en el 59→0.
     const totalSec = Math.floor(now.getTime() / 1000);
     const rot = (g, deg) => (g.style.transform = `rotate(${deg}deg)`);
     rot(this.hour, ((h % 12) + m / 60) * 30);
@@ -142,7 +142,35 @@ export default {
     this.second.style.display = settings.showSeconds ? '' : 'none';
     this.second.classList.toggle('instant', reducedMotion);
 
-    // Pantalla LCD
+    // Pantalla LCD (con o sin franja superior de clima)
+    const showWx = Boolean(settings.showWeather && weather);
+    this.wxBar.style.display = showWx ? '' : 'none';
+    if (showWx) {
+      this.lcdFrame.setAttribute('y', 173);
+      this.lcdFrame.setAttribute('height', 45);
+      this.lcdGlow.setAttribute('y', 177);
+      this.lcdGlow.setAttribute('height', 37);
+      this.lcdBg.setAttribute('y', 177);
+      this.lcdBg.setAttribute('height', 37);
+      this.day.setAttribute('y', 187);
+
+      const unit = settings.tempUnit || 'c';
+      const wxKey = `${weather.kind}|${weather.tempC}|${unit}`;
+      if (wxKey !== this.lastWxKey) {
+        this.lastWxKey = wxKey;
+        this.wxIcon.innerHTML = weatherIconInner(weather.kind);
+        this.wxTemp.textContent = formatTemp(weather.tempC, unit).full;
+      }
+    } else {
+      this.lcdFrame.setAttribute('y', 184);
+      this.lcdFrame.setAttribute('height', 34);
+      this.lcdGlow.setAttribute('y', 188);
+      this.lcdGlow.setAttribute('height', 26);
+      this.lcdBg.setAttribute('y', 188);
+      this.lcdBg.setAttribute('height', 26);
+      this.day.setAttribute('y', 199);
+    }
+
     let hh = h;
     if (!settings.hour24) hh = h % 12 || 12;
     this.pm.textContent = !settings.hour24 && h >= 12 ? 'PM' : '';

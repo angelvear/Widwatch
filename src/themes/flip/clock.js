@@ -1,6 +1,6 @@
-// Tema "Flip clock": cada dígito es una tarjeta partida en dos mitades.
-// Cuando el dígito cambia, la mitad de arriba cae (con el valor viejo) y
-// la de abajo se despliega (con el nuevo).
+// Tema "Flip clock": tarjetas abatibles 3D + tarjeta de clima integrada en la carcasa.
+
+import { formatTemp, weatherIconSvg } from '../../weather.js';
 
 class FlipDigit {
   constructor(parent) {
@@ -65,11 +65,32 @@ export default {
     this.m = group('minutes');
     sep('sep-sec');
     this.s = group('seconds');
+
+    // Tarjeta abatible de clima acoplada dentro del mismo bloque
+    this.wxSep = document.createElement('div');
+    this.wxSep.className = 'sep sep-wx';
+    this.wxSep.innerHTML = '<i></i>';
+    wrap.append(this.wxSep);
+
+    this.wxCard = document.createElement('div');
+    this.wxCard.className = 'card weather-card';
+    this.wxCard.innerHTML = `
+      <div class="half upper"></div>
+      <div class="half lower"></div>
+      <div class="wx-face">
+        <span class="wx-icon"></span>
+        <span class="wx-temp"></span>
+      </div>`;
+    wrap.append(this.wxCard);
+
+    this.wxIcon = this.wxCard.querySelector('.wx-icon');
+    this.wxTemp = this.wxCard.querySelector('.wx-temp');
     this.wrap = wrap;
     this.first = true;
+    this.lastWxKey = null;
   },
 
-  update(now, { settings, reducedMotion }) {
+  update(now, { settings, weather, reducedMotion }) {
     let h = now.getHours();
     if (!settings.hour24) h = h % 12 || 12;
     const digits = [pad(h), pad(now.getMinutes()), pad(now.getSeconds())];
@@ -80,6 +101,19 @@ export default {
       pair[1].set(digits[i][1], animate);
     });
     this.wrap.classList.toggle('no-seconds', !settings.showSeconds);
+
+    const showWx = Boolean(settings.showWeather && weather);
+    this.wrap.classList.toggle('no-weather', !showWx);
+    if (showWx) {
+      const unit = settings.tempUnit || 'c';
+      const wxKey = `${weather.kind}|${weather.tempC}|${unit}`;
+      if (wxKey !== this.lastWxKey) {
+        this.lastWxKey = wxKey;
+        this.wxIcon.innerHTML = weatherIconSvg(weather.kind, 'class="wx-svg"');
+        this.wxTemp.textContent = formatTemp(weather.tempC, unit).short;
+      }
+    }
+
     this.first = false;
   },
 };

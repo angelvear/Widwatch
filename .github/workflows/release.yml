@@ -40,12 +40,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__
-          releaseName: "WidWatch v__VERSION__ · Bilingual EN/ES + Dot Matrix & Pomodoro"
+          releaseName: "WidWatch v__VERSION__ · Integrated Weather + Dot Matrix & Pomodoro"
           releaseBody: |
             ### What's new in v__VERSION__
-            - **Full English & Spanish support (`Language` / `Idioma`):** automatically detects your Windows language on first launch (English by default outside Spanish locales) and lets you switch anytime from the tray or right-click menu.
-            - **Localized clocks & Pomodoro:** Word Clock (*"It's a quarter past three"*), dates, weekday indicators, widget tabs, Pomodoro phases, presets, and editor controls are all available in both English and Spanish.
-            - **Dot Matrix LED aesthetic:** 5×7 LED dot digits with crisp white hours & seconds and red minutes across both Clock and Pomodoro modes.
+            - **Native per-theme local weather (zero API keys):** automatically detects your location via IP and fetches live weather + daily high/low from Open-Meteo, natively integrated inside every clock theme:
+              - **Dot Matrix:** dedicated LED weather row (11×7 dot icon, temperature with red `°C`/`°F`, daily high/low, and LED city name).
+              - **Minimal Digital, Classic Analog, Flip Clock, Word Clock & Retro Ana-Digi:** each adapted as a bespoke watch complication matching its style.
+            - **Weather menu (`Weather` / `Clima`):** toggle `Show weather`, switch `Celsius (°C)` / `Fahrenheit (°F)`, or click `Refresh now` from the tray or right-click menu.
+            - **Full EN/ES & Pomodoro:** includes English/Spanish auto-detection and the customizable Dot Matrix Pomodoro mode.
 
             ---
             Download the Windows installer (`.exe` or `.msi`) from the assets below.

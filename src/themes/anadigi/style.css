@@ -37,7 +37,7 @@
 /* Agujas */
 .theme-anadigi .hand {
   transform-box: view-box;
-  transform-origin: 115px 118px;
+  transform-origin: 115px 116px;
 }
 .theme-anadigi .hand-body { fill: #2d2e33; }
 .theme-anadigi .hand-lume { fill: #e9edf2; }
@@ -64,7 +64,8 @@
 .theme-anadigi .lcd-colon.off .seg { opacity: 0.08; }
 
 .theme-anadigi .lcd-day,
-.theme-anadigi .lcd-pm {
+.theme-anadigi .lcd-pm,
+.theme-anadigi .lcd-wx-temp {
   fill: #2b2f22;
   opacity: 0.88;
   font-family: Consolas, "Courier New", monospace;
@@ -72,6 +73,8 @@
 }
 .theme-anadigi .lcd-day { font-size: 9px; }
 .theme-anadigi .lcd-pm { font-size: 6px; }
+.theme-anadigi .lcd-wx-icon { color: #2b2f22; opacity: 0.88; }
+.theme-anadigi .lcd-wx-temp { font-size: 8.5px; text-anchor: end; }
 
 /* Luz al pasar el ratón por encima del reloj */
 .theme-anadigi:hover .lcd-bg { fill: #8fe9d6; }

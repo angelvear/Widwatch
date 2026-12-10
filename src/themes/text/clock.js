@@ -1,3 +1,5 @@
+import { formatTemp, weatherText } from '../../weather.js';
+
 // Tema "En palabras" / "Word Clock": redondea a los 5 minutos más cercanos
 // y dice la hora de forma natural en español o inglés.
 
@@ -95,15 +97,31 @@ export default {
     this.root = root;
   },
 
-  update(now, { settings }) {
+  update(now, { settings, weather }) {
     const lang = settings.language === 'es' ? 'es' : 'en';
     const w = toWords(now, lang);
-    const key = `${lang}|${Object.values(w).join('|')}`;
-    if (key === this.last) return; // solo cambia cada ~5 minutos o al cambiar idioma
+    const showWx = Boolean(settings.showWeather && weather);
+    const unit = settings.tempUnit || 'c';
+
+    let tail = w.tail;
+    let wxSig = 'none';
+    if (showWx) {
+      const temp = formatTemp(weather.tempC, unit).short;
+      const phrase = weatherText(weather.kind, lang).wordPhrase;
+      const city = String(weather.city || '').trim();
+      tail =
+        lang === 'es'
+          ? `${w.tail} · ${temp} y ${phrase}${city ? ` en ${city}` : ''}`
+          : `${w.tail} · ${temp} and ${phrase}${city ? ` in ${city}` : ''}`;
+      wxSig = `${weather.kind}|${weather.tempC}|${city}|${unit}`;
+    }
+
+    const key = `${lang}|${Object.values(w).join('|')}|${wxSig}`;
+    if (key === this.last) return; // solo cambia cada ~5 minutos, idioma o clima
     const first = this.last === undefined;
     this.last = key;
 
-    for (const [k, v] of Object.entries(w)) this.el[k].textContent = v;
+    for (const [k, v] of Object.entries({ ...w, tail })) this.el[k].textContent = v;
     if (!first) {
       this.root.classList.remove('changed');
       void this.root.offsetWidth;

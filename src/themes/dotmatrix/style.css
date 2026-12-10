@@ -10,9 +10,15 @@
 }
 
 .theme-dotmatrix .panel {
-  fill: rgba(6, 6, 9, 0.88);
-  stroke: rgba(255, 255, 255, 0.06);
+  fill: rgba(6, 6, 9, 0.90);
+  stroke: rgba(255, 255, 255, 0.08);
   stroke-width: 1;
+}
+
+.theme-dotmatrix .wx-divider {
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 1.2;
+  stroke-dasharray: 2 5;
 }
 
 /* Punto apagado: apenas visible, como en un panel LED real */
@@ -23,18 +29,66 @@
   transition: fill 0.25s ease, stroke 0.25s ease, filter 0.25s ease;
 }
 
-/* Horas, segundos y dos puntos encendidos: blanco con halo de luz */
+/* Horas, segundos, texto de clima y dos puntos encendidos: blanco con halo de luz */
 .theme-dotmatrix .dot.on {
   fill: #ffffff;
   stroke: rgba(170, 170, 170, 0.75);
   filter: drop-shadow(0 0 2.5px rgba(255, 255, 255, 0.75));
 }
 
-/* Minutos encendidos: rojo intenso con halo LED rojo */
+/* Minutos y símbolo C/F encendidos: rojo intenso con halo LED rojo */
 .theme-dotmatrix .dot-minute.on {
   fill: #ff3131;
   stroke: rgba(255, 110, 110, 0.72);
   filter: drop-shadow(0 0 3px rgba(255, 45, 45, 0.82));
+}
+
+/* Puntos del icono meteorológico LED */
+.theme-dotmatrix .dot-wx-sun.on {
+  fill: #fbbf24;
+  stroke: rgba(255, 160, 40, 0.7);
+  filter: drop-shadow(0 0 2.5px rgba(251, 191, 36, 0.8));
+}
+
+.theme-dotmatrix .dot-wx-cloud.on {
+  fill: #ffffff;
+  stroke: rgba(185, 195, 210, 0.7);
+  filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.7));
+}
+
+.theme-dotmatrix .dot-wx-cool.on {
+  fill: #7dd3fc;
+  stroke: rgba(56, 189, 248, 0.7);
+  filter: drop-shadow(0 0 2.5px rgba(125, 211, 252, 0.8));
+}
+
+.theme-dotmatrix .wx-range {
+  fill: rgba(255, 255, 255, 0.72);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+}
+
+.theme-dotmatrix .wx-range-lo {
+  fill: rgba(255, 255, 255, 0.50);
+}
+
+.theme-dotmatrix .wx-cond {
+  fill: rgba(255, 255, 255, 0.55);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-anchor: end;
+}
+
+.theme-dotmatrix .wx-city-fallback {
+  fill: rgba(255, 255, 255, 0.48);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-anchor: end;
 }
 
 .theme-dotmatrix.no-anim .dot {

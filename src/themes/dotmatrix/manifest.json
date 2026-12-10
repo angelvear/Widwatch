@@ -7,5 +7,6 @@
   "version": "1.0.0",
   "license": "MIT",
   "size": { "width": 426, "height": 114 },
+  "weatherSize": { "width": 426, "height": 178 },
   "tick": "second"
 }

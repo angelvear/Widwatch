@@ -1,5 +1,6 @@
-// Tema "Analógico clásico": ejemplo de tema con SVG y animación a 60 fps
-// (manifest.json → "tick": "frame").
+// Tema "Analógico clásico": esfera SVG a 60 fps con subesfera de clima integrada.
+
+import { formatTemp, weatherIconInner } from '../../weather.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -30,6 +31,12 @@ export default {
       t.textContent = n;
     }
 
+    // Subesfera meteorológica a las 6 (debajo de las agujas)
+    this.wxGroup = svg('g', { class: 'wx-subdial', transform: 'translate(0, 40)' }, s);
+    svg('circle', { r: 21, class: 'subdial-ring' }, this.wxGroup);
+    this.wxIcon = svg('svg', { x: -8, y: -15, width: 16, height: 16, viewBox: '0 0 24 24', class: 'subdial-icon' }, this.wxGroup);
+    this.wxTemp = svg('text', { x: 0, y: 12, class: 'subdial-temp' }, this.wxGroup);
+
     this.date = svg('text', { x: 0, y: 40, class: 'date' }, s);
     this.hour = svg('line', { x1: 0, y1: 12, x2: 0, y2: -48, class: 'hand hour' }, s);
     this.minute = svg('line', { x1: 0, y1: 14, x2: 0, y2: -72, class: 'hand minute' }, s);
@@ -37,11 +44,12 @@ export default {
     svg('line', { x1: 0, y1: 20, x2: 0, y2: -84, class: 'hand sec' }, this.second);
     svg('circle', { r: 5, class: 'hub' }, s);
     svg('circle', { r: 2, class: 'hub-dot' }, s);
+
+    this.lastWxKey = null;
   },
 
-  update(now, { settings, reducedMotion }) {
+  update(now, { settings, weather, reducedMotion }) {
     const ms = now.getMilliseconds();
-    // Con "menos animaciones" activado en Windows, el segundero salta en vez de barrer.
     const sec = now.getSeconds() + (reducedMotion ? 0 : ms / 1000);
     const min = now.getMinutes() + sec / 60;
     const hr = (now.getHours() % 12) + min / 60;
@@ -51,8 +59,28 @@ export default {
     this.second.setAttribute('transform', `rotate(${sec * 6})`);
     this.second.style.display = settings.showSeconds ? '' : 'none';
 
+    const showWx = Boolean(settings.showWeather && weather);
+    this.wxGroup.style.display = showWx ? '' : 'none';
+
+    if (showWx) {
+      // Ventana de fecha desplazada a las 3 para no solapar con la subesfera de las 6
+      this.date.setAttribute('x', 39);
+      this.date.setAttribute('y', 3);
+
+      const unit = settings.tempUnit || 'c';
+      const wxKey = `${weather.kind}|${weather.tempC}|${unit}`;
+      if (wxKey !== this.lastWxKey) {
+        this.lastWxKey = wxKey;
+        this.wxIcon.innerHTML = weatherIconInner(weather.kind);
+        this.wxTemp.textContent = formatTemp(weather.tempC, unit).short;
+      }
+    } else {
+      this.date.setAttribute('x', 0);
+      this.date.setAttribute('y', 40);
+    }
+
     const locale = settings.language === 'es' ? 'es-ES' : 'en-US';
-    const dayKey = `${now.getDate()}|${locale}`;
+    const dayKey = `${now.getDate()}|${locale}|${showWx}`;
     if (this.lastDay !== dayKey) {
       this.lastDay = dayKey;
       this.date.textContent = now
