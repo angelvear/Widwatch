@@ -35,21 +35,11 @@
 }
 
 /* Agujas */
-.theme-anadigi .hand {
-  transform-box: view-box;
-  transform-origin: 115px 116px;
-}
 .theme-anadigi .hand-body { fill: #2d2e33; }
 .theme-anadigi .hand-lume { fill: #e9edf2; }
 .theme-anadigi .sec { stroke: #c0392b; stroke-width: 1.2; stroke-linecap: round; }
 .theme-anadigi .pin { fill: #2d2e33; }
 .theme-anadigi .pin-dot { fill: #c0392b; }
-
-/* Salto de cuarzo con un pequeño rebote */
-.theme-anadigi .second {
-  transition: transform 0.18s cubic-bezier(0.3, 2.4, 0.55, 1);
-}
-.theme-anadigi .second.instant { transition: none; }
 
 /* Pantalla LCD */
 .theme-anadigi .lcd-frame { fill: #8f8a7a; stroke: #5d5a50; stroke-width: 0.8; }

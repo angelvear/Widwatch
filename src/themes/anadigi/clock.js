@@ -134,13 +134,11 @@ export default {
     const m = now.getMinutes();
     const sec = now.getSeconds();
 
-    const totalSec = Math.floor(now.getTime() / 1000);
-    const rot = (g, deg) => (g.style.transform = `rotate(${deg}deg)`);
+    const rot = (g, deg) => g.setAttribute('transform', `rotate(${deg} ${CX} ${CY})`);
     rot(this.hour, ((h % 12) + m / 60) * 30);
     rot(this.minute, (m + sec / 60) * 6);
-    rot(this.second, totalSec * 6);
+    rot(this.second, sec * 6);
     this.second.style.display = settings.showSeconds ? '' : 'none';
-    this.second.classList.toggle('instant', reducedMotion);
 
     // Pantalla LCD (con o sin franja superior de clima)
     const showWx = Boolean(settings.showWeather && weather);

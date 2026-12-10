@@ -1,6 +1,6 @@
 [package]
 name = "widwatch"
-version = "0.5.0"
+version = "0.5.1"
 description = "Lightweight open-source Windows desktop clock & Pomodoro widget with Dot Matrix & community themes"
 authors = ["Ángel Velasco Arjona"]
 license = "MIT"

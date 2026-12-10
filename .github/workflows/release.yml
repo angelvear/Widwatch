@@ -40,14 +40,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__
-          releaseName: "WidWatch v__VERSION__ · Integrated Weather + Dot Matrix & Pomodoro"
+          releaseName: "WidWatch v__VERSION__ · Ana-Digi Second Hand Fix"
           releaseBody: |
-            ### What's new in v__VERSION__
-            - **Native per-theme local weather (zero API keys):** automatically detects your location via IP and fetches live weather + daily high/low from Open-Meteo, natively integrated inside every clock theme:
-              - **Dot Matrix:** dedicated LED weather row (11×7 dot icon, temperature with red `°C`/`°F`, daily high/low, and LED city name).
-              - **Minimal Digital, Classic Analog, Flip Clock, Word Clock & Retro Ana-Digi:** each adapted as a bespoke watch complication matching its style.
-            - **Weather menu (`Weather` / `Clima`):** toggle `Show weather`, switch `Celsius (°C)` / `Fahrenheit (°F)`, or click `Refresh now` from the tray or right-click menu.
-            - **Full EN/ES & Pomodoro:** includes English/Spanish auto-detection and the customizable Dot Matrix Pomodoro mode.
+            ### What's fixed in v__VERSION__
+            - **Retro Ana-Digi second hand fix:** fixed the analog second hand jumping/spinning due to `float32` rotation precision overflow; it now steps cleanly `6°` per second in sync with the LCD seconds.
+            - Includes all **v0.5.0** features: native per-theme local weather (Open-Meteo, zero API keys), Dot Matrix LED aesthetic, customizable Pomodoro mode, and full English/Spanish support.
 
             ---
             Download the Windows installer (`.exe` or `.msi`) from the assets below.
